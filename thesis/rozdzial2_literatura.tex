@@ -1,0 +1,130 @@
+\chapter{Przegląd literatury i analiza istniejących rozwiązań}
+
+\section{Charakterystyka pojazdów wielokierunkowych (AGV) z kołami Mecanum}
+Współczesne systemy transportu wewnętrznego i intralogistyki powszechnie wykorzystują autonomiczne wózki samojezdne (AGV) w celu usprawnienia przepływu ładunków, zwiększenia powtarzalności operacji oraz poprawy elastyczności pracy w obiektach produkcyjnych i magazynowych \cite{kubasakova2026agv}. W przestrzeniach o ograniczonej powierzchni manewrowej lub gęstym rozmieszczeniu stanowisk istotnym atutem stają się platformy wielokierunkowe (omnikierunkowe), zdolne do poruszania się na płaszczyźnie w dowolnym kierunku bez konieczności wcześniejszego obracania kadłuba.
+
+Rozwiązaniem umożliwiającym taki ruch na czterech niezależnych napędach są koła typu Mecanum, wyposażone w szereg pasywnych rolek osadzonych na obwodzie pod określonym kątem względem osi obrotu koła \cite{hynebot2026design  }. Odpowiednie zestawienie kół o przeciwnie nachylonych rolkach na podwoziu (typu A i B) pozwala realizować ruch wzdłużny, ruch poprzeczny (jazdę bokiem) oraz obrót wokół osi pionowej poprzez odpowiednią kombinację prędkości obrotowych poszczególnych silników. Schemat ideowy czterokołowej platformy z kołami Mecanum oraz składowymi ruchu na płaszczyźnie przedstawiono na rys.~\ref{fig:mecanum_schemat}.
+
+\begin{figure}[!htbp]
+    \centering
+    \begin{tikzpicture}[
+        >=Stealth,
+        line cap=round,
+        line join=round,
+        chassis/.style={draw, very thick, fill=gray!6},
+        wheel/.style={draw, thick, fill=gray!18, rounded corners=1.5pt},
+        roller/.style={draw, thick, blue!75!black},
+        axis/.style={->, thick, black},
+        motion/.style={->, very thick, red!75!black}
+    ]
+        % Kadlub platformy (widok z gory, przod u gory)
+        \draw[chassis] (-1.7,-2.2) rectangle (1.7,2.2);
+        \node[font=\footnotesize, above] at (0,2.25) {\textbf{Przód}};
+
+        % Srodek ukladu wspolrzednych (X - przod, Y - lewo)
+        \coordinate (O) at (0,-0.2);
+        \draw[axis] (O) -- ++(0,1.45) node[above, font=\small\bfseries] {$X$};
+        \draw[axis] (O) -- ++(-1.35,0) node[left, font=\small\bfseries] {$Y$};
+        \draw[motion] (0.25,0.35) arc[start angle=25, end angle=260, radius=0.52];
+        \node[font=\small, red!75!black] at (0.85,0.55) {$\omega$};
+
+        % Lewy przod (FL) - Typ A (rolki pochylone w dol-prawo na rzucie)
+        \draw[wheel] (-2.35,1.05) rectangle (-1.85,1.95);
+        \foreach \y in {1.20, 1.45, 1.70} {
+            \draw[roller] (-2.30,\y+0.14) -- (-1.90,\y-0.06);
+        }
+        \node[font=\footnotesize, left, align=right] at (-2.45,1.5) {\textbf{FL}\\(Typ A)};
+
+        % Prawy przod (FR) - Typ B (rolki pochylone w gore-prawo na rzucie)
+        \draw[wheel] (1.85,1.05) rectangle (2.35,1.95);
+        \foreach \y in {1.20, 1.45, 1.70} {
+            \draw[roller] (1.90,\y-0.06) -- (2.30,\y+0.14);
+        }
+        \node[font=\footnotesize, right, align=left] at (2.45,1.5) {\textbf{FR}\\(Typ B)};
+
+        % Lewy tyl (RL) - Typ B
+        \draw[wheel] (-2.35,-1.95) rectangle (-1.85,-1.05);
+        \foreach \y in {-1.80, -1.55, -1.30} {
+            \draw[roller] (-2.30,\y-0.06) -- (-1.90,\y+0.14);
+        }
+        \node[font=\footnotesize, left, align=right] at (-2.45,-1.5) {\textbf{RL}\\(Typ B)};
+
+        % Prawy tyl (RR) - Typ A
+        \draw[wheel] (1.85,-1.95) rectangle (2.35,-1.05);
+        \foreach \y in {-1.80, -1.55, -1.30} {
+            \draw[roller] (1.90,\y+0.14) -- (2.30,\y-0.06);
+        }
+        \node[font=\footnotesize, right, align=left] at (2.45,-1.5) {\textbf{RR}\\(Typ A)};
+
+        % Składowe ruchu liniowego na płaszczyźnie (odsunięte na zewnątrz)
+        \draw[motion] (-3.55,-0.5) -- (-3.55,0.7) node[midway, left, font=\small, red!75!black] {$v_x$};
+        \draw[motion] (0.55,2.75) -- (-0.65,2.75) node[midway, above, font=\small, red!75!black] {$v_y$};
+    \end{tikzpicture}
+    \caption{Schemat ideowy platformy czterokołowej z kołami Mecanum (widok z góry) oraz składowymi ruchu na płaszczyźnie (opracowanie własne).}
+    \label{fig:mecanum_schemat}
+\end{figure}
+W kontekście niniejszej pracy konstrukcja mechaniczna platformy została przygotowana przez Koło Naukowe SENSOR, dlatego przegląd literatury koncentruje się na tym, jak cechy napędu wielokierunkowego przekładają się na wymagania dla algorytmów wyznaczania prędkości kół, regulacji oraz komunikacji bezprzewodowej.
+
+\section{Przegląd metod sterowania i algorytmów kinematyki odwrotnej}
+Sterowanie platformą omnikierunkową na płaszczyźnie opiera się zazwyczaj na zadaniu pożądanego wektora ruchu kadłuba (składowych prędkości liniowych oraz prędkości kątowej obrotu) i wyznaczeniu na jego podstawie indywidualnych prędkości obrotowych czterech napędów. Algorytm kinematyki odwrotnej stanowi w tym układzie warstwę przeliczającą oczekiwany ruch całego pojazdu na wymagania dla poszczególnych kół.
+
+W praktyce sterowania robotami mobilnymi stosuje się również ograniczenia dynamiki i wygładzanie zmian zadanych wartości (np. rampy prędkości), aby ograniczyć poślizg kół oraz gwałtowne obciążenia układów napędowych przy szybkiej zmianie kierunku \cite{hynebot2026design}. Jest to szczególnie istotne podczas sterowania ręcznego za pomocą joysticka, gdzie ruch operatora bywa skokowy lub gwałtowny.
+
+\section{Algorytmy regulacji prędkości w systemach mikroprocesorowych}
+Samo przeliczenie zadanej prędkości z modelu kinematyki nie zapewnia jeszcze poprawnego ruchu platformy w warunkach rzeczywistych. Poszczególne silniki mogą wykazywać rozrzut parametrów, a na układ działają zmienne opory toczenia i zakłócenia. Z tego względu w napędach robotów mobilnych stosuje się zamknięte pętle sprzężenia zwrotnego, w których informacja o rzeczywistym ruchu (np. z enkoderów) pozwala na ciągłą korektę sygnału sterującego.
+
+W projektach systemów wbudowanych często rozdziela się realizację zadań czasowo krytycznych od obsługi komunikacji sieciowej oraz interfejsu użytkownika \cite{masi2025wifi_robot}. Takie rozdzielenie ułatwia utrzymanie stabilnej pętli wykonawczej i regulacyjnej, nawet gdy w warstwie komunikacji lub aplikacji nadrzędnej pojawiają się chwilowe opóźnienia czy nierównomierności.
+
+\section{Protokoły transmisji danych w systemach sterowania bezprzewodowego}
+W zdalnie sterowanych platformach mobilnych powszechnie wykorzystuje się łączność Wi-Fi, w tym tryby pozwalające mikrokontrolerowi (np. z rodziny ESP32) utworzyć własny punkt dostępowy do bezpośredniej współpracy z urządzeniem sterującym \cite{khan2026esp32_wifi}. Pozwala to na sprawne nawiązanie połączenia w warunkach laboratoryjnych lub testowych bez konieczności polegania na zewnętrznej sieci.
+
+Istotnym elementem bezpiecznej komunikacji bezprzewodowej w układach napędowych jest kontrola ciągłości i aktualności odbieranych ramek sterujących. W praktyce stosuje się mechanizmy nadzorujące (\textit{watchdog}), które po przekroczeniu zadanego czasu bez odebrania nowej komendy zatrzymują napędy lub przełączają układ w stan bezpieczny, ograniczając ryzyko niekontrolowanego ruchu po utracie łączności \cite{khan2026esp32_wifi, hynebot2026design}. Ogólny schemat bezprzewodowego toru sterowania z mechanizmem \textit{watchdog} przedstawiono na rys.~\ref{fig:tor_sterowania_watchdog}.
+
+\begin{figure}[!htbp]
+    \centering
+    \begin{tikzpicture}[
+        >=Stealth,
+        line cap=round,
+        line join=round,
+        node distance=1.35cm and 1.65cm,
+        box/.style={draw, thick, rounded corners=2pt, fill=gray!8, minimum width=2.9cm, minimum height=1.1cm, align=center, font=\footnotesize},
+        wifi/.style={draw, thick, rounded corners=2pt, fill=blue!8, minimum width=2.5cm, minimum height=1.1cm, align=center, font=\footnotesize},
+        safe/.style={draw, thick, dashed, red!75!black, rounded corners=2pt, fill=red!6, minimum width=2.9cm, minimum height=1.1cm, align=center, font=\footnotesize},
+        arr/.style={->, thick, black},
+        wdarr/.style={->, thick, dashed, red!75!black}
+    ]
+        % Stacja operatorska (PC)
+        \node[box] (pc) {\textbf{Aplikacja PC}\\Wirtualny joystick\\i telemetria};
+
+        % Lacze bezprzewodowe Wi-Fi
+        \node[wifi, right=of pc] (wifi) {\textbf{Łącze Wi-Fi}\\(UDP / TCP)};
+
+        % Mikrokontroler ESP32
+        \node[box, right=of wifi] (esp) {\textbf{ESP32}\\Odbiór ramek,\\kinematyka i PID};
+
+        % Napedy / silniki
+        \node[box, below=1.45cm of esp] (drv) {\textbf{Napędy i enkodery}\\4$\times$ silnik + sprzężenie\\zwrotne prędkości};
+
+        % Mechanizm watchdog (odsuniety w lewo z zapasem na etykiete)
+        \node[safe, left=2.4cm of drv] (wd) {\textbf{Watchdog}\\Kontrola czasu\\odebrania ramki};
+
+        % Przeplyw sterowania i telemetrii
+        \draw[arr] ([yshift=0.20cm]pc.east) -- node[above, font=\scriptsize] {komendy} ([yshift=0.20cm]wifi.west);
+        \draw[arr] ([yshift=-0.20cm]wifi.west) -- node[below, font=\scriptsize] {telemetria} ([yshift=-0.20cm]pc.east);
+
+        \draw[arr] ([yshift=0.20cm]wifi.east) -- node[above, font=\scriptsize] {ramki} ([yshift=0.20cm]esp.west);
+        \draw[arr] ([yshift=-0.20cm]esp.west) -- node[below, font=\scriptsize] {status} ([yshift=-0.20cm]wifi.east);
+
+        \draw[arr] ([xshift=-0.42cm]esp.south) -- node[left, font=\scriptsize, yshift=-0.1cm] {PWM / kier.} ([xshift=-0.42cm]drv.north);
+        \draw[arr] ([xshift=0.42cm]drv.north) -- node[right, font=\scriptsize] {enkodery} ([xshift=0.42cm]esp.south);
+
+        % Nadzor watchdog
+        \draw[wdarr] ([xshift=-0.75cm]esp.south) -- node[above left, font=\scriptsize, red!75!black, xshift=-2pt, yshift=2pt] {reset licznika} ([xshift=0.55cm]wd.north);
+        \draw[wdarr] (wd.east) -- node[above, font=\scriptsize, red!75!black, align=center] {STOP przy\\braku ramki} (drv.west);
+    \end{tikzpicture}
+    \caption{Schemat blokowy bezprzewodowego toru sterowania z nadzorem komunikacji i mechanizmem \textit{watchdog} (opracowanie własne).}
+    \label{fig:tor_sterowania_watchdog}
+\end{figure}
+\section{Podsumowanie i wnioski z analizy literatury}
+Przeprowadzony przegląd pokazuje, że skuteczne sterowanie wielokierunkowym pojazdem AGV wymaga połączenia przeliczania kinematyki dla czterech napędów, zamkniętej pętli regulacji prędkości oraz niezawodnej komunikacji bezprzewodowej z nadzorem utraty połączenia \cite{masi2025wifi_robot, khan2026esp32_wifi, hynebot2026design}.
+

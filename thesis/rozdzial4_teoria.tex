@@ -1,0 +1,253 @@
+\chapter{Podstawy teoretyczne i projekt algorytmów}
+
+Niniejszy rozdział przedstawia formalny opis matematyczny, strukturę algorytmów sterowania i regulacji, założenia protokołu komunikacji bezprzewodowej oraz architekturę oprogramowania zaprojektowanego układu napędowego pojazdu AGV z kołami Mecanum. Ogólne zagadnienia literaturowe dotyczące platform wielokierunkowych oraz podstaw kinematyki kół Mecanum omówiono w rozdziale~2, dlatego w dalszej części skupiono się na modelu obliczeniowym, algorytmach czasu rzeczywistego oraz podziale funkcji w projektowanym systemie.
+
+\section{Model matematyczny kinematyki odwrotnej platformy Mecanum}
+
+W warstwie sterowania wyznaczane są wartości zadane dla czterech niezależnych napędów: lewego przedniego ($\mathrm{LP}$), prawego przedniego ($\mathrm{PP}$), lewego tylnego ($\mathrm{LT}$) oraz prawego tylnego ($\mathrm{PT}$). Wejściami są znormalizowane składowe ruchu w układzie lokalnym pojazdu: ruch poprzeczny $u_x \in [-1, 1]$, ruch wzdłużny $u_y \in [-1, 1]$ oraz obrót wokół osi pionowej $u_z \in [-1, 1]$, pochodzące z wirtualnych joysticków lub klawiatury.
+
+\subsection{Równania wyznaczania i skalowania komend napędowych}
+
+Surowe wartości komend dla poszczególnych kanałów wyznaczane są z zależności:
+\begin{align}
+  c_{\mathrm{LP}} &= u_y + u_x + u_z, \label{eq:cmd_lp} \\
+  c_{\mathrm{PP}} &= u_y - u_x - u_z, \label{eq:cmd_pp} \\
+  c_{\mathrm{LT}} &= u_y - u_x + u_z, \label{eq:cmd_lt} \\
+  c_{\mathrm{PT}} &= u_y + u_x - u_z. \label{eq:cmd_pt}
+\end{align}
+
+Przy jednoczesnym zadawaniu ruchu w kilku osiach suma składowych może przekroczyć zakres jednostkowy. Aby zachować proporcje wektora sterowania, stosuje się normalizację względem największej wartości bezwzględnej (z dolnym progiem $1{,}0$):
+\begin{equation}
+  m = \max\left(|c_{\mathrm{LP}}|,\, |c_{\mathrm{PP}}|,\, |c_{\mathrm{LT}}|,\, |c_{\mathrm{PT}}|,\, 1{,}0\right), \qquad
+  \tilde{c}_i = \frac{c_i}{m}, \qquad i \in \{\mathrm{LP}, \mathrm{PP}, \mathrm{LT}, \mathrm{PT}\}.
+  \label{eq:norm_cmd}
+\end{equation}
+
+Następnie komendy przeliczane są do zakresu $[-255, 255]$ z uwzględnieniem limitu mocy/prędkości $p_{\mathrm{lim}} \in [10\%, 100\%]$ oraz indywidualnego współczynnika balansu koła (\emph{trim}) $t_i \in [0{,}50; 1{,}20]$:
+\begin{equation}
+  s_{\mathrm{doc},i} = \operatorname{clip}\!\left(\operatorname{round}\!\left(\tilde{c}_i \cdot \frac{p_{\mathrm{lim}}}{100} \cdot 255 \cdot t_i\right),\, -255,\, 255\right).
+  \label{eq:target_cmd}
+\end{equation}
+
+\subsection{Schemat algorytmu i opis działania}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=1.35cm and 1.15cm,
+    block/.style={rectangle, draw, rounded corners=2pt, minimum width=2.85cm, minimum height=0.85cm, align=center, font=\small},
+    arrow/.style={-{Stealth[length=2.3mm]}, thick}
+  ]
+    \node[block] (src) {Wejścia $(u_x, u_y, u_z)$\\(klawiatura / joystick)};
+    \node[block, right=of src] (raw) {Tryb testowy RAW?\\(koło / bok / sekwencja)};
+    \node[block, right=of raw] (kin) {Kinematyka i normalizacja\\(\ref{eq:cmd_lp})--(\ref{eq:norm_cmd})};
+    \node[block, below=of kin] (cal) {Limit $p_{\mathrm{lim}}$ oraz\\balans $\mathrm{TRIM}_i$ (\ref{eq:target_cmd})};
+    \node[block, left=of cal] (map) {Mapowanie kanałów\\i kształtowanie komendy};
+    \node[block, left=of map] (out) {Wektor komend\\$[s_{\mathrm{LP}}, s_{\mathrm{LT}}, s_{\mathrm{PP}}, s_{\mathrm{PT}}]$};
+
+    \draw[arrow] (src) -- (raw);
+    \draw[arrow] (raw) -- node[above, font=\footnotesize] {nie} (kin);
+    \draw[arrow] (kin) -- (cal);
+    \draw[arrow] (cal) -- (map);
+    \draw[arrow] (map) -- (out);
+    \draw[arrow] (raw.north) -- ++(0,0.65) -| node[pos=0.25, above, font=\footnotesize] {tak (pomija kinematykę)} ([xshift=0.7cm]cal.east) -- (cal.east);
+  \end{tikzpicture}
+  \caption{Schemat przetwarzania sygnałów sterujących na komendy napędowe.}
+  \label{fig:algorytm-kinematyki}
+\end{figure}
+Algorytm wyznaczania komend realizowany jest w pięciu krokach:
+\begin{enumerate}
+  \item \textbf{Pobranie wejść sterujących:} aktywne klawisze sterujące nadpisują chwilowo położenie wirtualnych joysticków; przy braku wciśniętych klawiszy używane są wartości z joysticków.
+  \item \textbf{Obsługa trybów testowych (\texttt{RAW}):} w trybach diagnostycznych komendy wyznaczane są bezpośrednio na podstawie wybranego kierunku i limitu mocy, z pominięciem mieszania składowych i mapowania kanałów.
+  \item \textbf{Mieszanie i normalizacja:} dla zwykłego sterowania obliczane są wartości (\ref{eq:cmd_lp})--(\ref{eq:cmd_pt}) i normalizowane zgodnie z (\ref{eq:norm_cmd}).
+  \item \textbf{Skalowanie i kalibracja:} komendy przeliczane są według (\ref{eq:target_cmd}) z uwzględnieniem limitu mocy oraz współczynników kalibracji poszczególnych kół.
+  \item \textbf{Kształtowanie i mapowanie wyjścia:} przy braku ruchu komendy są zerowane od razu, natomiast w trakcie ruchu ograniczane krokiem narastania oraz poddawane wybranemu mapowaniu kanałów.
+\end{enumerate}
+
+\section{Algorytm cyfrowego regulatora PID dla zamkniętej pętli sprzężenia zwrotnego}
+
+W układzie napędowym zastosowano dwupoziomową strukturę regulacji pracującą z okresem próbkowania $T_s = 25\,\mathrm{ms}$ ($40\,\mathrm{Hz}$): wewnętrzne pętle regulacji prędkości obrotowej każdego koła z członem wyprzedzającym (\emph{feedforward}) oraz zewnętrzną pętlę stabilizacji kursu (\emph{Yaw PID}) korygującą różnicę między stroną lewą a prawą pojazdu przy jeździe bez zadanego obrotu.
+
+\subsection{Regulacja prędkości koła na bazie sygnału FG}
+
+Prędkość obrotowa pojedynczego koła wyznaczana jest z przyrostu impulsów sygnału zwrotnego $\mathrm{FG}$ w interwale $\Delta t$ oraz filtrowana wykładniczo (\emph{EMA}, $\alpha = 0{,}45$):
+\begin{equation}
+  v_{\mathrm{raw},i}[k] = \frac{\Delta p_i[k]}{\Delta t}, \qquad
+  \hat{v}_i[k] = \alpha \, v_{\mathrm{raw},i}[k] + (1 - \alpha)\,\hat{v}_i[k-1],
+  \label{eq:fg_ema}
+\end{equation}
+gdzie prędkości wyrażone są w impulsach na sekundę (\emph{TPS}). Zadana prędkość w jednostkach \emph{TPS} wynika z komendy efektywnej $s_{\mathrm{ef},i}$ oraz prędkości odniesienia $v_{\max} = 660\,\mathrm{imp./s}$:
+\begin{equation}
+  v_{\mathrm{zad},i} = \frac{|s_{\mathrm{ef},i}|}{255}\, v_{\max}.
+  \label{eq:v_set}
+\end{equation}
+
+Człon wyprzedzający szacuje wypełnienie bazowe z liniowego przybliżenia charakterystyki napędu (próg startowy $u_0 = 12$, nachylenie $k_{\mathrm{ff}} = 2{,}73\,\mathrm{imp./(s\cdot PWM)}$, próg minimalny $\mathrm{PWM}_{\min} = 20$):
+\begin{equation}
+  u_{\mathrm{ff},i} = \operatorname{clip}\!\left(u_0 + \frac{v_{\mathrm{zad},i}}{k_{\mathrm{ff}}},\, \mathrm{PWM}_{\min},\, 255\right).
+  \label{eq:feedforward}
+\end{equation}
+
+Uchyb prędkości $e_i[k] = v_{\mathrm{zad},i}[k] - \hat{v}_i[k]$ steruje regulatorem $\mathrm{PID}$ z członem różniczkującym liczonym po sygnale mierzonym oraz warunkowym \emph{anti-windup} (\emph{clamping} całki w zakresie $[-60, 60]$):
+\begin{align}
+  P_i[k] &= K_p \, e_i[k], \label{eq:pid_p} \\
+  D_i[k] &= \operatorname{clip}\!\left(-K_d\,\frac{\hat{v}_i[k] - \hat{v}_i[k-1]}{\Delta t},\, -30,\, 30\right), \label{eq:pid_d} \\
+  u_{\mathrm{wyj},i}[k] &= \operatorname{clip}\!\left(\operatorname{round}\!\left(u_{\mathrm{ff},i}[k] + \operatorname{clip}\!\left(P_i[k] + I_i[k] + D_i[k],\, -80,\, 80\right)\right),\, \mathrm{PWM}_{\min},\, 255\right). \label{eq:pwm_out}
+\end{align}
+Poniżej progu martwej strefy wyjście kanału jest wygaszane, a przy zmianie znaku kierunku podczas ruchu realizowana jest krótka przerwa martwa ($60\,\mathrm{ms}$) przed zmianą kierunku.
+
+\subsection{Zewnętrzna pętla stabilizacji kursu (\emph{Yaw PID})}
+
+Gdy włączony jest tryb \emph{Yaw PID}, napędy są aktywne (co najmniej dwa koła poza strefą martwą), brak trwającego nawrotu oraz składowa obrotu spełnia warunek $|s_{\mathrm{rot}}| \le 8$ (gdzie $s_{\mathrm{rot}} = s_{\mathrm{LP}} + s_{\mathrm{LT}} - s_{\mathrm{PP}} - s_{\mathrm{PT}}$), zapamiętywany jest kąt odniesienia $\theta_{\mathrm{zad}}$. Regulator wyznacza poprawkę różnicową $u_{\theta} \in [-25, 25]$ na podstawie uchybu $e_{\theta} = \theta_{\mathrm{zad}} - \theta_{\mathrm{odo}}$ (z ograniczeniem całki do $[-15, 15]$ i \emph{anti-windup}). Poprawka $u_{\theta}$ jest dodawana do aktywnych kół lewych i odejmowana od aktywnych kół prawych z zachowaniem ich znaku oraz bez załączania kół nieaktywnych.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.85cm and 0.95cm,
+    block/.style={rectangle, draw, rounded corners=2pt, minimum width=2.45cm, minimum height=0.82cm, align=center, font=\small},
+    sum/.style={circle, draw, minimum size=0.58cm, inner sep=0pt, font=\small},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    % Górny tor sterowania
+    \node[block] (cmd) {Komenda $s_{\mathrm{ef},i}$\\($25\,\mathrm{ms} / 40\,\mathrm{Hz}$)};
+    \node[sum, right=0.85cm of cmd] (err) {$\Sigma$};
+    \node[block, right=0.85cm of err] (pid) {PID + Anti-windup\\(\ref{eq:pid_p})--(\ref{eq:pid_d})};
+    \node[sum, right=0.95cm of pid] (add) {$+$};
+    \node[block, right=0.95cm of add] (pwm) {PWM $20\,\mathrm{kHz}$\\+ kierunek};
+
+    % Dolny tor pomiaru i wyprzedzenia
+    \node[block, below=1.5cm of pid] (fg) {Impulsy FG\\+ filtr EMA (\ref{eq:fg_ema})};
+    \node[block, left=2.57cm of fg] (ff) {Feedforward\\$u_{\mathrm{ff},i}$ (\ref{eq:feedforward})};
+
+    % Połączenia główne
+    \draw[arrow] (cmd) -- (err);
+    \draw[arrow] (err) -- node[above, font=\footnotesize] {$e_i$} (pid);
+    \draw[arrow] (pid) -- (add);
+    \draw[arrow] (add) -- node[above, font=\footnotesize] {$u_{\mathrm{wyj},i}$} (pwm);
+
+    % Tor sprzężenia zwrotnego z FG
+    \draw[arrow] (pwm.south) -- ++(0,-0.45) -| (fg.north);
+    \draw[arrow] (fg.west) -| node[pos=0.25, above, font=\footnotesize] {$\hat{v}_i$} (err.south);
+
+    % Tor wyprzedzający (feedforward) — dołem pod blokiem PID
+    \draw[arrow] (cmd.south) -- ++(0,-0.95) -| (ff.north);
+    \draw[arrow] (ff.south) -- ++(0,-0.35) -| (add.south);
+  \end{tikzpicture}
+  \caption{Schemat pętli regulacji prędkości pojedynczego koła z członem wyprzedzającym i sprzężeniem zwrotnym z sygnału FG.}
+  \label{fig:regulator-predkosci-kola}
+\end{figure}
+
+Algorytm regulacji w pojedynczym cyklu ($25\,\mathrm{ms}$) przebiega w następujących krokach:
+\begin{enumerate}
+  \item \textbf{Ocena warunków stabilizacji kursu:} weryfikowana jest aktywność \emph{Yaw PID}, brak nawrotu, aktywność napędów oraz warunek $|s_{\mathrm{rot}}| \le 8$; przy spełnieniu wyznaczana jest korekta $u_{\theta}$ i komendy efektywne $s_{\mathrm{ef},i}$.
+  \item \textbf{Pomiar i filtracja prędkości koła:} zliczany jest przyrost impulsów $\mathrm{FG}$, przeliczany na częstotliwość impulsów na sekundę i filtrowany według (\ref{eq:fg_ema}).
+  \item \textbf{Obsługa strefy martwej i nawrotu:} przy komendzie poniżej progu martwej strefy wyjście jest wygaszane; przy zmianie znaku kierunku realizowana jest przerwa martwa przed przełączeniem kierunku.
+  \item \textbf{Wyznaczenie składowych \emph{feedforward} i $\mathrm{PID}$:} obliczane są wartości (\ref{eq:v_set})--(\ref{eq:pwm_out}) z warunkowym \emph{anti-windup}.
+  \item \textbf{Zadanie sygnału $\mathrm{PWM}$:} wyznaczone wypełnienie przekazywane jest na kanał $\mathrm{PWM}$ ($20\,\mathrm{kHz}$) wraz z właściwym sygnałem kierunku.
+\end{enumerate}
+
+\section{Projekt autorskiego protokołu komunikacji bezprzewodowej}
+
+Komunikacja pomiędzy aplikacją komputerową operatora a jednostką sterującą na mikrokontrolerze ESP32-S3 odbywa się bezprzewodowo z użyciem protokołu $\mathrm{UDP}$ nad $\mathrm{IP}$, co zapewnia niski narzut protokołowy i brak retransmisji opóźniających cykliczne ramki sterujące.
+
+\subsection{Struktura kanałów, ramek sterujących i telemetrii}
+
+W protokole rozdzielono kierunki transmisji na dwa porty $\mathrm{UDP}$:
+\begin{itemize}
+  \item \textbf{Port sterujący ($\mathrm{UDP}$ 4210):} odbiór ramek sterujących i konfiguracyjnych na ESP32-S3 (z obsługą adresacji bezpośredniej oraz rozgłoszeniowej przed ustaleniem adresu $\mathrm{IP}$),
+  \item \textbf{Port telemetryczny ($\mathrm{UDP}$ 4211):} cykliczne nadawanie pakietów stanu przez ESP32-S3 do aplikacji $\mathrm{PC}$, pozwalające również na automatyczne wykrycie adresu $\mathrm{IP}$ jednostki i ocenę świeżości połączenia.
+\end{itemize}
+
+Komunikaty sterujące przesyłane są w postaci krótkich ciągów tekstowych $\mathrm{ASCII}$:
+\begin{itemize}
+  \item \textbf{Komendy napędowe:} czteroelementowa ramka $\texttt{lp,lt,pp,pt}$ z wartościami całkowitymi z zakresu $[-255, 255]$,
+  \item \textbf{Komendy konfiguracyjne i serwisowe:} ramki $\texttt{PID,kp,ki,kd}$ (aktualizacja nastaw regulatora prędkości kół), $\texttt{YAW,0/1}$ (załączenie lub wyłączenie stabilizacji kursu) oraz $\texttt{RESET}$ (wyzerowanie stanów roboczych i odometrii).
+\end{itemize}
+
+Pakiety telemetryczne nadawane na port $\mathrm{UDP}$ 4211 kodowane są w formacie $\mathrm{JSON}$ i zawierają dane odometryczne (pozycję oraz orientację), liczniki impulsów $\mathrm{FG}$, aktywne nastawy $\mathrm{PID}$ oraz stan \emph{Yaw PID}.
+
+\subsection{Mechanizm nadzoru połączenia (\emph{watchdog})}
+
+Ze względu na bezpołączeniowy charakter $\mathrm{UDP}$ po stronie odbiorczej mikrokontrolera zastosowano programowy \emph{watchdog} o progu $500\,\mathrm{ms}$. Brak poprawnej ramki sterującej przez ponad $500\,\mathrm{ms}$ powoduje automatyczne wyzerowanie komend napędowych i zatrzymanie pojazdu.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.9cm and 1.6cm,
+    actor/.style={rectangle, draw, rounded corners=2pt, minimum width=3.0cm, minimum height=0.8cm, align=center, font=\small\bfseries},
+    wdbox/.style={rectangle, draw, dashed, rounded corners=2pt, minimum width=3.4cm, minimum height=0.65cm, align=center, font=\footnotesize},
+    msg/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node[actor] (pc) {Aplikacja PC\\(\texttt{joystick\_agv.py})};
+    \node[actor, right=4.4cm of pc] (esp) {Sterownik AGV\\(ESP32-S3)};
+
+    \draw[msg] ([yshift=-0.65cm]pc.south) -- node[above, font=\footnotesize] {UDP :4210 (\texttt{lp,lt,pp,pt}, \texttt{PID}, \texttt{YAW}, \texttt{RESET})} ([yshift=-0.65cm]esp.south);
+    \draw[msg] ([yshift=-1.45cm]esp.south) -- node[above, font=\footnotesize] {UDP :4211 (telemetria JSON: odometria, FG, PID, YAW)} ([yshift=-1.45cm]pc.south);
+
+    \node[wdbox, below=1.85cm of esp] (wd) {Watchdog ($>500\,\mathrm{ms}$)\\brak ramki $\rightarrow$ STOP $(0,0,0,0)$};
+    \draw[msg, dashed] ([yshift=-1.45cm]esp.south) -- (wd.north);
+  \end{tikzpicture}
+  \caption{Schemat wymiany ramek $\mathrm{UDP}$ oraz działania mechanizmu \emph{watchdog} ($500\,\mathrm{ms}$).}
+  \label{fig:protokol-udp}
+\end{figure}
+
+Algorytm obsługi komunikacji i nadzoru połączenia przebiega w czterech krokach:
+\begin{enumerate}
+  \item \textbf{Nadawanie sterowania i konfiguracji:} aplikacja $\mathrm{PC}$ wysyła cyklicznie ramki komend na port $\mathrm{UDP}$ 4210 oraz ramki konfiguracyjne przy zmianie nastaw lub wykryciu jednostki.
+  \item \textbf{Odbiór i parsowanie na ESP32-S3:} odebrany datagram jest weryfikowany, kierowany do bloku sterowania lub konfiguracji i odświeża znacznik czasu ostatniej poprawnej ramki.
+  \item \textbf{Kontrola limitu czasu (\emph{watchdog} $500\,\mathrm{ms}$):} przekroczenie progu bez nowej ramki sterującej skutkuje wyzerowaniem komend napędowych.
+  \item \textbf{Nadawanie i odbiór telemetrii:} ESP32-S3 wysyła pakiety $\mathrm{JSON}$ na port $\mathrm{UDP}$ 4211, a wątek odbiorczy aplikacji $\mathrm{PC}$ aktualizuje stan połączenia, adres $\mathrm{IP}$ oraz dane telemetryczne.
+\end{enumerate}
+
+\section{Architektura oprogramowania mikrokontrolera ESP32 i aplikacji PC}
+
+System zaprojektowano w architekturze rozproszonej, rozdzielając funkcje interfejsu, kalibracji i rejestracji danych na komputerze $\mathrm{PC}$ od pętli regulacji, pomiaru i nadzoru wykonawczego na mikrokontrolerze ESP32-S3.
+
+\subsection{Podział funkcji pomiędzy warstwę PC i warstwę ESP32-S3}
+
+Warstwa aplikacji komputerowej $\mathrm{PC}$ realizuje:
+\begin{itemize}
+  \item obsługę wejść sterujących (wirtualne joysticki, klawiatura, szybkie zatrzymanie),
+  \item wyznaczanie komend z uwzględnieniem limitu mocy, balansu kół oraz mapowania kanałów,
+  \item zarządzanie parametrami $\mathrm{PID}$ i \emph{Yaw PID}, zapis kalibracji do pliku oraz logowanie przebiegów,
+  \item asynchroniczny odbiór telemetrii $\mathrm{UDP}$ w wątku roboczym.
+\end{itemize}
+
+Warstwa oprogramowania mikrokontrolera ESP32-S3 realizuje:
+\begin{itemize}
+  \item odbiór ramek $\mathrm{UDP}$ oraz nadzór połączenia (\emph{watchdog} $500\,\mathrm{ms}$),
+  \item zliczanie impulsów sygnału $\mathrm{FG}$ oraz wyznaczanie danych odometrycznych,
+  \item pętle regulacji prędkości kół oraz stabilizacji kursu w cyklu $25\,\mathrm{ms}$,
+  \item generowanie sygnałów $\mathrm{PWM}$ i kierunku dla napędów oraz nadawanie telemetrii.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+    node distance=0.95cm and 1.3cm,
+    box/.style={rectangle, draw, rounded corners=2pt, minimum width=3.1cm, minimum height=0.85cm, align=center, font=\small},
+    arrow/.style={-{Stealth[length=2.2mm]}, thick}
+  ]
+    \node[box] (ui) {Interfejs i wejścia\\(joystick, klawiatura, PID)};
+    \node[box, right=of ui] (cmdp) {Przetwarzanie komend\\(limit, TRIM, mapowanie)};
+    \node[box, below=of ui] (log) {Kalibracja i logowanie\\(plik konfiguracyjny, CSV)};
+    \node[box, right=of log] (netpc) {Komunikacja UDP PC\\(nadajnik :4210, wątek :4211)};
+
+    \node[box, right=2.2cm of cmdp] (netesp) {Odbiór UDP :4210\\+ Watchdog ($500\,\mathrm{ms}$)};
+    \node[box, below=of netesp] (ctrl) {Pętla regulacji ($25\,\mathrm{ms}$)\\(Yaw PID + Feedforward/PID)};
+    \node[box, below=of ctrl] (drv) {Stopnie mocy i FG\\(PWM, kierunek, odometria)};
+
+    \draw[arrow] (ui) -- (cmdp);
+    \draw[arrow] (cmdp) -- (log);
+    \draw[arrow] (cmdp) -- (netpc);
+    \draw[arrow] (netpc) -- node[above, font=\footnotesize] {UDP :4210} (netesp);
+    \draw[arrow] (netesp) -- (ctrl);
+    \draw[arrow] (ctrl) -- (drv);
+    \draw[arrow] (drv) -- node[right, font=\footnotesize] {FG / odo} (ctrl);
+    \draw[arrow] (drv.west) -| node[pos=0.25, below, font=\footnotesize] {UDP :4211 (JSON)} ([yshift=-0.2cm]netpc.south);
+  \end{tikzpicture}
+  \caption{Ogólna architektura oprogramowania aplikacji $\mathrm{PC}$ oraz mikrokontrolera ESP32-S3.}
+  \label{fig:architektura-systemu}
+\end{figure}
+
+Szczegółowa realizacja programowa poszczególnych modułów została opisana w rozdziale~5.

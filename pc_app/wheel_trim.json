@@ -1,0 +1,12 @@
+{
+  "trim_lp": 100,
+  "trim_lt": 100,
+  "trim_pp": 100,
+  "trim_pt": 100,
+  "speed_pct": 10,
+  "swap_mode": "normal",
+  "pid_kp": 0.18,
+  "pid_ki": 0.9,
+  "pid_kd": 0.012,
+  "yaw_pid": true
+}

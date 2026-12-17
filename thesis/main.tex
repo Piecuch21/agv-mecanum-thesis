@@ -1,0 +1,81 @@
+\documentclass[a4paper,12pt,twoside]{report}
+
+% --- PAKIETY JĘZYKOWE I KODOWANIE ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[polish]{babel}
+\usepackage{lmodern}
+\usepackage{tikz}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,positioning}
+% --- FORMATOWANIE STRONY I INTERLINIA ---
+\usepackage{geometry}
+\geometry{top=25mm, bottom=25mm, left=30mm, right=25mm} % Standardowe marginesy pod oprawę
+\usepackage{setspace}
+\onehalfspacing % Interlinia 1.5
+
+% --- GRAFIKA I BIBLIOGRAFIA ---
+\usepackage{graphicx}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{bibliografia.bib}
+
+% --- ODNOŚNIKI I KLIKALNY SPIS TREŚCI (NA KOŃCU PREAMBUŁY) ---
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,      % Włącza aktywne linki
+    linkcolor=black,      % Kolor odnośników wewnątrz dokumentu
+    filecolor=black,      % Kolor linków do plików
+    urlcolor=black,       % Kolor linków zewnętrznych
+    citecolor=black       % Kolor cytowań
+}
+
+% --- DANE PRACY ---
+\title{Projekt algorytmów sterowania ruchem oraz aplikacji użytkownika dla wielokierunkowego pojazdu typu AGV}
+\author{Imię i Nazwisko}
+\date{2026}
+
+\begin{document}
+
+% Strona tytułowa
+\include{strona_tytulowa}
+
+% Oświadczenie (jeśli masz osobny plik, odkomentuj poniższą linię)
+% \include{oswiadczenie}
+
+% Spis treści
+\tableofcontents
+\cleardoublepage
+
+% ==============================================================================
+% TREŚĆ PRACY
+% ==============================================================================
+
+\include{rozdzial1_wstep}
+\include{rozdzial2_literatura}
+\include{rozdzial3_wymagania}
+\include{rozdzial4_teoria}
+\include{rozdzial5_implementacja}
+
+
+
+
+
+\chapter{Weryfikacja eksperymentalna i testy algorytmów}
+\section{Metodologia testów i stanowisko pomiarowe}
+\section{Strojenie nastaw regulatorów PID i analiza stabilności prędkości}
+\section{Weryfikacja dokładności odwzorowania wektorów ruchu}
+\section{Testy wydajnościowe i pomiary opóźnień transmisji bezprzewodowej}
+\section{Ocena stopnia realizacji postawionych wymagań}
+
+\chapter{Podsumowanie i wnioski}
+\section{Podsumowanie osiągniętych rezultatów i wkład własny}
+\section{Opis napotkanych trudności i sposobów ich rozwiązania}
+\section{Krytyczna refleksja nad przyjętymi metodami}
+
+% ==============================================================================
+% BIBLIOGRAFIA
+% ==============================================================================
+\cleardoublepage
+\printbibliography[title={Bibliografia}]
+
+\end{document}

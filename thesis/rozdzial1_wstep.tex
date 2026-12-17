@@ -1,0 +1,38 @@
+\chapter{Wstęp}
+
+\section{Tło problemu i motywacja}
+Dynamiczny rozwój automatyzacji i robotyki w obszarze intralogistyki doprowadził do powszechnego wdrażania autonomicznych wózków samojezdnych (ang. \textit{Automated Guided Vehicles} – AGV) w procesach transportu wewnętrznego i magazynowego \cite{kubasakova2026agv}. Współczesne systemy magazynowe oraz linie produkcyjne wymagają maksymalnego wykorzystania ograniczonej przestrzeni roboczej, co nakłada wysokie wymagania na manewrowość stosowanych pojazdów. W odpowiedzi na te potrzeby wykształciła się klasa platform omnikierunkowych (wielokierunkowych), wykorzystujących m.in. specjalne koła typu Mecanum. Koła te, dzięki układowi pasywnych rolek umieszczonych na obwodzie pod kątem $45^\circ$, umożliwiają ruch w dowolnym kierunku na płaszczyźnie (w tym jazdę bokiem oraz obrót w miejscu) bez konieczności wcześniejszej zmiany orientacji kadłuba.
+
+Mimo powszechności samej koncepcji napędu Mecanum, istotnym wyzwaniem inżynierskim pozostaje zaprojektowanie i stabilne wykonanie niskopoziomowego systemu sterowania w czasie rzeczywistym. Wymaga to dokładnego przeliczenia kinematyki odwrotnej oraz ciągłego utrzymywania zadanych prędkości obrotowych każdego z czterech kół za pomocą zamkniętych pętli sprzężenia zwrotnego z regulatorami PID, niwelujących poślizgi i nierówności podłoża. Dodatkowo, w nowoczesnych systemach mobilnych kluczowa jest bezprzewodowa komunikacja między pojazdem a stacją operatorską lub systemem nadrzędnym, charakteryzująca się niskimi opóźnieniami oraz intuicyjnym interfejsem sterującym.
+
+Motywacją do podjęcia niniejszej pracy była chęć stworzenia elastycznej, deterministycznej i wydajnej architektury programistycznej dla mikrokontrolera ESP32 oraz dedykowanej aplikacji PC z wirtualnym joystickiem, pozwalającej na precyzyjne bezprzewodowe sterowanie platformą wielokierunkową opracowaną przez Koło Naukowe SENSOR.
+
+\section{Cel i zakres pracy}
+\label{sec:cel_pracy}
+\textbf{Głównym celem pracy} jest zaprojektowanie, implementacja oraz weryfikacja eksperymentalna algorytmów sterowania ruchem w czasie rzeczywistym dla czterokołowej platformy mobilnej typu AGV z napędem omnikierunkowym, a także stworzenie dedykowanej aplikacji komputerowej umożliwiającej bezprzewodowe sterowanie pojazdem oraz podgląd parametrów telemetrycznych.
+
+Aby osiągnąć tak sformułowany cel, postawiono do realizacji następujące \textbf{zadania szczegółowe}:
+\begin{enumerate}
+    \item Opracowanie i implementacja na mikrokontrolerze ESP32 algorytmu kinematyki odwrotnej kół Mecanum, przekształcającego zadany wektor prędkości płaskiej $(v_x, v_y, \omega)$ na prędkości kątowe poszczególnych napędów.
+    \item Zaimplementowanie pętli sprzężenia zwrotnego z czterema niezależnymi regulatorami PID, wykorzystujących sygnały z enkoderów do stabilizacji prędkości obrotowych silników.
+    \item Zaprojektowanie i wdrożenie niskoopóźnieniowego protokołu komunikacji bezprzewodowej po sieci Wi-Fi (UDP/TCP) do wymiany danych między pojazdem a stacją nadrzędną.
+    \item Stworzenie aplikacji desktopowej wyposażonej w interfejs graficzny, wirtualny joystick do zadawania ciągłych wektorów ruchu oraz panel telemetrii w czasie rzeczywistym.
+    \item Przeprowadzenie badań eksperymentalnych w celu weryfikacji poprawności odwzorowania trajektorii, ostrojenia nastaw regulatorów PID oraz oceny opóźnień transmisji.
+\end{enumerate}
+
+\section{Ograniczenia zakresu tematycznego}
+Platforma sprzętowa oraz warstwa mechaniczna pojazdu zostały opracowane i zrealizowane przez Koło Naukowe SENSOR. W związku z tym niniejsza praca skupia się \textbf{wyłącznie na warstwie algorytmicznej, programistycznej oraz komunikacyjnej}. 
+
+Z zakresu opracowania wyłączono zagadnienia konstrukcyjno-mechaniczne (m.in. projekt ramy, dobór materiałów, modelowanie CAD czy montaż mechaniczny). Gotowe parametry geometryczne oraz charakterystyki napędów dostarczone przez Koło Naukowe SENSOR przyjęto jako niezmienne dane wejściowe dla projektowanych algorytmów sterowania.
+
+\section{Struktura pracy}
+Praca została podzielona na siedem rozdziałów, układających się w logiczny ciąg procesu projektowego i wykonawczego:
+\begin{itemize}
+    \item \textbf{Rozdział 1} zawiera tło problemu, sformułowanie celu i zakresu pracy oraz ograniczenia dziedzinowe.
+    \item \textbf{Rozdział 2} przedstawia przegląd literatury dotyczący systemów AGV, kinematyki kół Mecanum, algorytmów regulacji oraz protokołów bezprzewodowych.
+    \item \textbf{Rozdział 3} definiuje szczegółową specyfikację wymagań funkcjonalnych, niefunkcjonalnych oraz ograniczeń narzuconych na oprogramowanie.
+    \item \textbf{Rozdział 4} opisuje podstawy teoretyczne: model matematyczny kinematyki odwrotnej, dyskretny regulator PID oraz architekturę systemu.
+    \item \textbf{Rozdział 5} poświęcony jest opisowi implementacji oprogramowania mikrokontrolera ESP32 oraz budowie aplikacji użytkownika.
+    \item \textbf{Rozdział 6} prezentuje przebieg i wyniki testów eksperymentalnych, strojenia regulatorów oraz oceny opóźnień transmisji.
+    \item \textbf{Rozdział 7} podsumowuje uzyskane wyniki, przedstawia wkład własny, napotkane trudności oraz perspektywy rozwoju projektu.
+\end{itemize}
