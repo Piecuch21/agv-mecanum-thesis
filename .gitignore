@@ -26,3 +26,4 @@ venv/
 # IDE & build artifacts
 .pio/
 .vscode/
+pc_app/logs/*.csv
