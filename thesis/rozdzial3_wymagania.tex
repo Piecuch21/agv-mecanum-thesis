@@ -1,18 +1,15 @@
 \chapter{Sformułowanie problemu i specyfikacja wymagań}
 
 \section{Charakterystyka problemu decyzyjnego i zadania inżynierskiego}
-Podstawę mechaniczną oraz sprzętową stanowiska badawczego stanowi czterokołowa platforma mobilna wyposażona w koła Mecanum, mikrokontroler ESP32-S3 oraz cztery silniki bezszczotkowe (BLDC) z sygnałem zwrotnym impulsów FG. Konstrukcja pojazdu została dostarczona jako baza sprzętowa bez dedykowanego oprogramowania sterującego.
+Podstawę mechaniczną oraz sprzętową stanowiska badawczego stanowi czterokołowa platforma mobilna wyposażona w koła Mecanum, mikrokontroler ESP32-S3 oraz cztery silniki bezszczotkowe (BLDC) z sygnałem zwrotnym impulsów FG (rys.~\ref{fig:platforma-agv}). Konstrukcja mechaniczna pojazdu została zrealizowana w ramach równoległego projektu w Kole Naukowym SENSOR i dostarczona jako baza sprzętowa bez dedykowanego oprogramowania sterującego. Widoczne na platformie elementy rozbudowy wysokopoziomowej (skaner LiDAR oraz komputer jednopłytkowy) przewidziane są do przyszłych etapów nawigacji autonomicznej i pozostają poza zakresem niniejszej pracy, która koncentruje się wyłącznie na warstwie niskopoziomowego sterowania napędami oraz aplikacji operatorskiej.
 
-% [ZDJĘCIE DO DODANIA — Rozdział 3]
-% Co sfotografować: widok ogólny gotowej platformy AGV (z perspektywy 3/4, tak aby dobrze było widać
-% układ kół Mecanum z rolkami 45° oraz podwozie). Najlepiej na jasnym, czystym tle w pracowni.
-% Nazwa pliku: rysunki/platforma_agv.jpg (po dodaniu pliku odkomentuj poniższy blok i dodaj odwołanie w tekście powyżej).
-% \begin{figure}[htbp]
-%     \centering
-%     \includegraphics[width=0.78\linewidth]{rysunki/platforma_agv.jpg}
-%     \caption{Widok ogólny czterokołowej platformy mobilnej AGV z kołami Mecanum wykorzystanej jako baza sprzętowa projektu (fot.\ własna).}
-%     \label{fig:platforma-agv}
-% \end{figure}
+% Aby podmienić zdjęcie na inne, wystarczy nadpisać plik rysunki/platforma_agv.jpg.
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.72\linewidth]{rysunki/platforma_agv.jpg}
+    \caption{Czterokołowa platforma mobilna AGV z kołami Mecanum (warstwa mechaniczna zrealizowana w ramach równoległego projektu w Kole Naukowym SENSOR), stanowiąca obiekt badań algorytmów sterowania. Widoczny skaner LiDAR i komputer jednopłytkowy należą do docelowego wyposażenia pod przyszłe etapy autonomii.}
+    \label{fig:platforma-agv}
+\end{figure}
 
 Głównym problemem inżynierskim rozwiązywanym w ramach pracy jest zapewnienie płynnej, przewidywalnej jazdy wielokierunkowej przy wykorzystaniu zaprojektowanego na potrzeby projektu wirtualnego joysticka. Bez odpowiednich algorytmów wyznaczania prędkości kół, regulacji obrotów oraz stabilizacji kierunku jazdy, platforma z kołami Mecanum jest podatna na rozbieżności w prędkościach poszczególnych napędów, szarpanie przy ruszaniu i zmianie kierunku oraz ściąganie z zadanego toru.
 
