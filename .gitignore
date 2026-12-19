@@ -26,4 +26,7 @@ venv/
 # IDE & build artifacts
 .pio/
 .vscode/
+
+# Large local drive telemetry CSV logs
+pc_app/logs/*.csv
 pc_app/logs/*.csv

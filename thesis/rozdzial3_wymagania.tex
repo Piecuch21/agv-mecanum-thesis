@@ -3,6 +3,17 @@
 \section{Charakterystyka problemu decyzyjnego i zadania inżynierskiego}
 Podstawę mechaniczną oraz sprzętową stanowiska badawczego stanowi czterokołowa platforma mobilna wyposażona w koła Mecanum, mikrokontroler ESP32-S3 oraz cztery silniki bezszczotkowe (BLDC) z sygnałem zwrotnym impulsów FG. Konstrukcja pojazdu została dostarczona jako baza sprzętowa bez dedykowanego oprogramowania sterującego.
 
+% [ZDJĘCIE DO DODANIA — Rozdział 3]
+% Co sfotografować: widok ogólny gotowej platformy AGV (z perspektywy 3/4, tak aby dobrze było widać
+% układ kół Mecanum z rolkami 45° oraz podwozie). Najlepiej na jasnym, czystym tle w pracowni.
+% Nazwa pliku: rysunki/platforma_agv.jpg (po dodaniu pliku odkomentuj poniższy blok i dodaj odwołanie w tekście powyżej).
+% \begin{figure}[htbp]
+%     \centering
+%     \includegraphics[width=0.78\linewidth]{rysunki/platforma_agv.jpg}
+%     \caption{Widok ogólny czterokołowej platformy mobilnej AGV z kołami Mecanum wykorzystanej jako baza sprzętowa projektu (fot.\ własna).}
+%     \label{fig:platforma-agv}
+% \end{figure}
+
 Głównym problemem inżynierskim rozwiązywanym w ramach pracy jest zapewnienie płynnej, przewidywalnej jazdy wielokierunkowej przy wykorzystaniu zaprojektowanego na potrzeby projektu wirtualnego joysticka. Bez odpowiednich algorytmów wyznaczania prędkości kół, regulacji obrotów oraz stabilizacji kierunku jazdy, platforma z kołami Mecanum jest podatna na rozbieżności w prędkościach poszczególnych napędów, szarpanie przy ruszaniu i zmianie kierunku oraz ściąganie z zadanego toru.
 
 W celu przejrzystego oddzielenia zadań krytycznych czasowo od warstwy interfejsu użytkownika system podzielono na dwa współpracujące moduły:

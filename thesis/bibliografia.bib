@@ -1,3 +1,9 @@
+% ==============================================================================
+% BIBLIOGRAFIA — PRACA INŻYNIERSKA (AGH)
+% ==============================================================================
+
+% --- ROBOTYKA MOBILNA, AGV I KOŁA MECANUM ---
+
 @article{kubasakova2026agv,
   author  = {Kubas{\'a}kov{\'a}, Iveta and Kub{\'a}{\v{n}}ov{\'a}, Jaroslava and Ben{\v{c}}o, Dominik},
   title   = {The Implementation of Automated Guided Vehicles to Logistics Processes in a Production Company---Case Study},
@@ -8,22 +14,162 @@
   pages   = {538},
   doi     = {10.3390/su18010538}
 }
-@misc{masi2025wifi_robot,
-  author       = {Masi Burgos, Pedro},
-  title        = {Real-time Wi-Fi mobile robot},
-  howpublished = {\url{https://www.pedromasi.com/en/projects/robot-wifi}}
+
+@book{siegwart2011amr,
+  author    = {Siegwart, Roland and Nourbakhsh, Illah R. and Scaramuzza, Davide},
+  title     = {Introduction to Autonomous Mobile Robots},
+  edition   = {2},
+  publisher = {The MIT Press},
+  location  = {Cambridge, MA},
+  year      = {2011},
+  isbn      = {978-0-262-01535-6}
 }
 
-@misc{khan2026esp32_wifi,
-  author       = {Khan, Ziyam and Shaikh, Ruhan},
-  title        = {Drive a Robot From a Browser With an ESP32 Web Server},
-  year         = {2026},
-  howpublished = {\url{https://roboticsprojecthub.com/tutorials/esp32-wifi-robot-web-control/}}
+@article{taheri2015mecanum,
+  author  = {Taheri, Hamid and Qiao, Bing and Ghaeminezhad, Nurallah},
+  title   = {Kinematic Model of a Four Mecanum Wheeled Mobile Robot},
+  journal = {International Journal of Computer Applications},
+  year    = {2015},
+  volume  = {113},
+  number  = {3},
+  pages   = {6--9},
+  doi     = {10.5120/19804-1586}
 }
 
-@misc{hynebot2026design,
-  author       = {{J. Hyneman Center}},
-  title        = {Building a robot for an open workshop: the Hynebot design record},
-  year         = {2026},
-  howpublished = {\url{https://jhcworks.fi/hynebot/}}
+@inproceedings{diegel2002mecanum,
+  author    = {Diegel, Olaf and Badve, Aparna and Bright, Glen and Potgieter, Johan and Tlale, Sylvester},
+  title     = {Improved Mecanum Wheel Design for Omni-Directional Robots},
+  booktitle = {Proceedings of the Australasian Conference on Robotics and Automation (ACRA)},
+  location  = {Auckland, New Zealand},
+  year      = {2002},
+  pages     = {117--121}
+}
+
+@article{zeidis2019mecanum,
+  author  = {Zeidis, Igor and Zimmermann, Klaus},
+  title   = {Dynamics of a four-wheeled mobile robot with Mecanum wheels},
+  journal = {ZAMM -- Journal of Applied Mathematics and Mechanics},
+  year    = {2019},
+  volume  = {99},
+  number  = {12},
+  pages   = {e201900173},
+  doi     = {10.1002/zamm.201900173}
+}
+
+% --- AUTOMATYKA, REGULACJA PID I STEROWANIE CYFROWE ---
+
+@book{astrom2006pid,
+  author    = {{\AA}str{\"o}m, Karl J. and H{\"a}gglund, Tore},
+  title     = {Advanced PID Control},
+  publisher = {ISA -- The Instrumentation, Systems, and Automation Society},
+  location  = {Research Triangle Park, NC},
+  year      = {2006},
+  isbn      = {978-1-55617-942-6}
+}
+
+@book{grega2004sterowanie,
+  author    = {Grega, Wojciech},
+  title     = {Metody i algorytmy sterowania cyfrowego w uk{\l}adach scentralizowanych i rozproszonych},
+  publisher = {Wydawnictwa AGH},
+  location  = {Krak{\'o}w},
+  year      = {2004},
+  isbn      = {83-89388-78-2}
+}
+
+@book{brzozka2004regulatory,
+  author    = {Brz{\'o}zka, Jerzy},
+  title     = {Regulatory i uk{\l}ady automatyki},
+  publisher = {Wydawnictwo Mikom},
+  location  = {Warszawa},
+  year      = {2004},
+  isbn      = {83-7279-380-8}
+}
+
+% --- STANDARDY KOMUNIKACYJNE I FORMATY DANYCH ---
+
+@techreport{postel1980udp,
+  author      = {Postel, Jon},
+  title       = {User Datagram Protocol},
+  type        = {RFC},
+  number      = {768},
+  institution = {Internet Engineering Task Force (IETF)},
+  year        = {1980},
+  month       = {8},
+  doi         = {10.17487/RFC0768}
+}
+
+@techreport{bray2017json,
+  editor      = {Bray, Tim},
+  title       = {The JavaScript Object Notation (JSON) Data Interchange Format},
+  type        = {RFC},
+  number      = {8259},
+  institution = {Internet Engineering Task Force (IETF)},
+  year        = {2017},
+  month       = {12},
+  doi         = {10.17487/RFC8259}
+}
+
+@misc{ieee80211_2020,
+  author       = {{IEEE}},
+  title        = {IEEE Standard for Information Technology---Telecommunications and Information Exchange between Systems---Local and Metropolitan Area Networks---Specific Requirements---Part 11: Wireless LAN Medium Access Control (MAC) and Physical Layer (PHY) Specifications},
+  howpublished = {IEEE Std 802.11-2020},
+  year         = {2021},
+  doi          = {10.1109/IEEESTD.2021.9363693}
+}
+
+% --- DOKUMENTACJA TECHNICZNA SPRZĘTU I NARZĘDZI ---
+
+@manual{espressif_esp32s3_trm,
+  author       = {{Espressif Systems}},
+  title        = {ESP32-S3 Technical Reference Manual},
+  organization = {Espressif Systems},
+  url          = {https://www.espressif.com/sites/default/files/documentation/esp32-s3_technical_reference_manual_en.pdf},
+  urldate      = {2026-12-19}
+}
+
+@online{espressif_arduino_esp32,
+  author  = {{Espressif Systems}},
+  title   = {Arduino-ESP32 Documentation},
+  url     = {https://docs.espressif.com/projects/arduino-esp32/en/latest/},
+  urldate = {2026-12-19}
+}
+
+@online{platformio_docs,
+  author  = {{PlatformIO Labs}},
+  title   = {PlatformIO Documentation},
+  url     = {https://docs.platformio.org/},
+  urldate = {2026-12-19}
+}
+
+@online{python_tkinter_docs,
+  author  = {{Python Software Foundation}},
+  title   = {Python 3 Standard Library Documentation: Graphical User Interfaces with Tk (\texttt{tkinter})},
+  url     = {https://docs.python.org/3/library/tkinter.html},
+  urldate = {2026-12-19}
+}
+
+% --- REALIZACJE PROJEKTOWE I MATERIAŁY UZUPEŁNIAJĄCE ---
+
+@online{masi2025wifi_robot,
+  author  = {Masi Burgos, Pedro},
+  title   = {Real-time Wi-Fi mobile robot},
+  year    = {2025},
+  url     = {https://www.pedromasi.com/en/projects/robot-wifi},
+  urldate = {2026-12-19}
+}
+
+@online{khan2026esp32_wifi,
+  author  = {Khan, Ziyam and Shaikh, Ruhan},
+  title   = {Drive a Robot From a Browser With an ESP32 Web Server},
+  year    = {2026},
+  url     = {https://roboticsprojecthub.com/tutorials/esp32-wifi-robot-web-control/},
+  urldate = {2026-12-19}
+}
+
+@online{hynebot2026design,
+  author  = {{J. Hyneman Center}},
+  title   = {Building a robot for an open workshop: the Hynebot design record},
+  year    = {2026},
+  url     = {https://jhcworks.fi/hynebot/},
+  urldate = {2026-12-19}
 }

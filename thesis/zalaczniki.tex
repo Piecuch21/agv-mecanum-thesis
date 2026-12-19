@@ -1,0 +1,109 @@
+\appendix
+
+\chapter{Struktura repozytorium i instrukcja uruchomienia systemu}
+
+\section{Organizacja plików projektu}
+
+Kod źródłowy oprogramowania wbudowanego, aplikacja komputerowa operatora oraz dokumentacja pracy dyplomowej zostały zorganizowane w jednolitym repozytorium Git o strukturze przedstawionej w tabeli~\ref{tab:struktura-repo}. Plik nagłówkowy \texttt{secrets.h} zawierający dane uwierzytelniające sieci Wi-Fi oraz lokalne pliki robocze środowisk PlatformIO i Pythona zostały wykluczone z historii zmian poprzez reguły w pliku \texttt{.gitignore}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Struktura katalogów i kluczowych plików repozytorium projektu.}
+  \label{tab:struktura-repo}
+  \begin{tabular}{|p{4.8cm}|p{9.5cm}|}
+    \hline
+    \textbf{Ścieżka w repozytorium} & \textbf{Przeznaczenie} \\
+    \hline
+    \texttt{firmware/platformio.ini} & Konfiguracja środowiska PlatformIO dla płytki \texttt{esp32-s3-devkitc-1} (N8R8, Flash $8\,\mathrm{MB}$, PSRAM, USB CDC). \\
+    \hline
+    \texttt{firmware/src/main.cpp} & Kod źródłowy oprogramowania ESP32-S3 (obsługa przerwań FG, PWM LEDC, regulatory PID i \emph{Yaw PID}, odometria, UDP, \emph{watchdog}). \\
+    \hline
+    \texttt{firmware/src/secrets.h} & Lokalny plik z danymi dostępowymi Wi-Fi (\texttt{WIFI\_SSID\_SECRET}, \texttt{WIFI\_PASS\_SECRET}); wykluczony z repozytorium Git. \\
+    \hline
+    \texttt{pc\_app/agv\_joystick.py} & Aplikacja operatorska w języku Python~3 (Tkinter) realizująca sterowanie wielokierunkowe, strojenie PID, testy \texttt{RAW} i rejestrację CSV. \\
+    \hline
+    \texttt{pc\_app/analyze\_logs.py} & Skrypt analityczny w języku Python (Matplotlib, NumPy, Pandas) obliczający metryki jakości regulacji i generujący wykresy wektorowe PDF z logów CSV. \\
+    \hline
+    \texttt{pc\_app/wheel\_trim.json} & Plik konfiguracyjny JSON przechowujący parametry balansu kół, limit mocy, mapowanie kanałów oraz domyślne nastawy regulatorów. \\
+    \hline
+    \texttt{pc\_app/logs/} & Lokalny katalog plików telemetrycznych \texttt{drive\_log\_YYYYMMDD\_HHMMSS.csv} (wykluczonych z repozytorium Git) tworzonych przy każdym uruchomieniu aplikacji. \\
+    \hline
+    \texttt{thesis/} & Pliki źródłowe pracy inżynierskiej w systemie \LaTeX{} wraz z bibliografią \texttt{bibliografia.bib}. \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Procedura kompilacji i uruchomienia stanowiska}
+
+Uruchomienie kompletnego toru sterowania przebiega w następujących krokach:
+\begin{enumerate}
+  \item \textbf{Konfiguracja sieci Wi-Fi:} w katalogu \texttt{firmware/src/} należy utworzyć plik \texttt{secrets.h} definiujący stałe \texttt{WIFI\_SSID\_SECRET} oraz \texttt{WIFI\_PASS\_SECRET} zgodne z lokalną siecią bezprzewodową.
+  \item \textbf{Kompilacja i wgranie oprogramowania ESP32-S3:} za pomocą środowiska PlatformIO należy skompilować projekt z katalogu \texttt{firmware/} i zaprogramować płytkę ESP32-S3-DevKitC-1, a następnie na monitorze szeregowym ($115200\,\mathrm{b/s}$) zweryfikować poprawność połączenia z siecią Wi-Fi i przydzielony adres IP.
+  \item \textbf{Uruchomienie aplikacji PC:} na komputerze podłączonym do tej samej sieci Wi-Fi uruchamia się skrypt poleceniem \texttt{python agv\_joystick.py} z katalogu \texttt{pc\_app/}. Po odebraniu pierwszej ramki telemetrycznej (port UDP~4211) aplikacja automatycznie wpisuje adres IP pojazdu, przełącza status łącza na aktywny i synchronizuje zapisane nastawy PID.
+  \item \textbf{Wstępna weryfikacja napędów:} przed pierwszym przejazdem zaleca się wykonanie testu sekwencyjnego w panelu \texttt{RAW} przy niskim limicie mocy ($10\%\text{--}20\%$), aby potwierdzić kierunki obrotów kół oraz poprawność mapowania kanałów.
+\end{enumerate}
+
+\chapter{Specyfikacja pliku konfiguracyjnego i formatu logów CSV}
+
+\section{Parametry pliku konfiguracyjnego \texttt{wheel\_trim.json}}
+
+Aplikacja operatorska zapisuje i odczytuje ustawienia kalibracyjne w formacie JSON w pliku \texttt{pc\_app/wheel\_trim.json}. Zestawienie wszystkich obsługiwanych pól zamieszczono w tabeli~\ref{tab:wheel-trim-json}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Opis parametrów przechowywanych w pliku konfiguracyjnym \texttt{wheel\_trim.json}.}
+  \label{tab:wheel-trim-json}
+  \begin{tabular}{|p{3.2cm}|p{3.4cm}|p{7.7cm}|}
+    \hline
+    \textbf{Klucz JSON} & \textbf{Zakres / domyślnie} & \textbf{Znaczenie} \\
+    \hline
+    \texttt{trim\_lp}, \texttt{trim\_lt}, \texttt{trim\_pp}, \texttt{trim\_pt} & $50\text{--}120$ (dom.\ $100$) & Współczynniki balansu mocy [\%] dla poszczególnych kół ($\mathrm{LP}$, $\mathrm{LT}$, $\mathrm{PP}$, $\mathrm{PT}$). \\
+    \hline
+    \texttt{speed\_pct} & $10\text{--}100$ (dom.\ $45$) & Globalny limit mocy/prędkości $p_{\mathrm{lim}}$ [\%] skalujący komendy sterujące. \\
+    \hline
+    \texttt{swap\_mode} & \texttt{normal}, \texttt{swap\_left}, \texttt{swap\_right} & Tryb programowego mapowania kanałów napędowych (standardowy lub zamiana par po lewej/prawej stronie). \\
+    \hline
+    \texttt{pid\_kp} & $0{,}0\text{--}5{,}0$ (dom.\ $0{,}18$) & Wzmocnienie członu proporcjonalnego regulatorów prędkości kół. \\
+    \hline
+    \texttt{pid\_ki} & $0{,}0\text{--}20{,}0$ (dom.\ $0{,}90$) & Wzmocnienie członu całkującego regulatorów prędkości kół. \\
+    \hline
+    \texttt{pid\_kd} & $0{,}0\text{--}1{,}0$ (dom.\ $0{,}012$) & Wzmocnienie członu różniczkującego regulatorów prędkości kół. \\
+    \hline
+    \texttt{yaw\_pid} & \texttt{true} / \texttt{false} (dom.\ \texttt{true}) & Domyślny stan zewnętrznej pętli stabilizacji kursu (\emph{Yaw PID}). \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\section{Struktura plików logów pomiarowych CSV}
+
+Podczas pracy aplikacji \texttt{agv\_joystick.py} co $100\,\mathrm{ms}$ ($10\,\mathrm{Hz}$) zapisywany jest wiersz pomiarowy do pliku \texttt{pc\_app/logs/drive\_log\_YYYYMMDD\_HHMMSS.csv}. Zestawienie piętnastu kolumn pliku CSV przedstawiono w tabeli~\ref{tab:format-csv}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Specyfikacja kolumn rejestrowanych w plikach telemetrycznych CSV.}
+  \label{tab:format-csv}
+  \begin{tabular}{|p{4.3cm}|p{2.4cm}|p{7.6cm}|}
+    \hline
+    \textbf{Nazwa kolumny} & \textbf{Jednostka / typ} & \textbf{Opis rejestrowanej wielkości} \\
+    \hline
+    \texttt{t\_sec} & $\mathrm{s}$ (float) & Czas względny od uruchomienia sesji rejestracji. \\
+    \hline
+    \texttt{x\_m}, \texttt{y\_m} & $\mathrm{m}$ (float) & Współrzędne położenia platformy z odometrii ESP32-S3. \\
+    \hline
+    \texttt{theta\_deg} & $^\circ$ (float) & Estymowany kąt orientacji kadłuba przeliczony na stopnie. \\
+    \hline
+    \texttt{cmd\_lp}, \texttt{cmd\_lt}, \texttt{cmd\_pp}, \texttt{cmd\_pt} & $[-255, 255]$ (int) & Wartości komend napędowych wysłanych na port UDP~4210 po rampie i mapowaniu kanałów. \\
+    \hline
+    \texttt{fg\_lp}, \texttt{fg\_lt}, \texttt{fg\_pp}, \texttt{fg\_pt} & impulsy (int) & Skumulowane znakowe liczniki impulsów FG z poszczególnych napędów. \\
+    \hline
+    \texttt{speed\_pct} & $\%$ (int) & Aktualna nastawa suwaka globalnego limitu mocy. \\
+    \hline
+    \texttt{swap\_mode} & tekst & Aktywny tryb mapowania kanałów (\texttt{normal}, \texttt{swap\_left}, \texttt{swap\_right}). \\
+    \hline
+    \texttt{event} & tekst & Opcjonalny znacznik zdarzenia operatorskiego (\texttt{SAVE\_TRIM}, \texttt{EMERGENCY\_STOP}, \texttt{SET\_PID}, \texttt{SET\_YAW}). \\
+    \hline
+  \end{tabular}
+\end{table}

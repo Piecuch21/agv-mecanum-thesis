@@ -3,7 +3,7 @@
 \section{Charakterystyka pojazdów wielokierunkowych (AGV) z kołami Mecanum}
 Współczesne systemy transportu wewnętrznego i intralogistyki powszechnie wykorzystują autonomiczne wózki samojezdne (AGV) w celu usprawnienia przepływu ładunków, zwiększenia powtarzalności operacji oraz poprawy elastyczności pracy w obiektach produkcyjnych i magazynowych \cite{kubasakova2026agv}. W przestrzeniach o ograniczonej powierzchni manewrowej lub gęstym rozmieszczeniu stanowisk istotnym atutem stają się platformy wielokierunkowe (omnikierunkowe), zdolne do poruszania się na płaszczyźnie w dowolnym kierunku bez konieczności wcześniejszego obracania kadłuba.
 
-Rozwiązaniem umożliwiającym taki ruch na czterech niezależnych napędach są koła typu Mecanum, wyposażone w szereg pasywnych rolek osadzonych na obwodzie pod określonym kątem względem osi obrotu koła \cite{hynebot2026design  }. Odpowiednie zestawienie kół o przeciwnie nachylonych rolkach na podwoziu (typu A i B) pozwala realizować ruch wzdłużny, ruch poprzeczny (jazdę bokiem) oraz obrót wokół osi pionowej poprzez odpowiednią kombinację prędkości obrotowych poszczególnych silników. Schemat ideowy czterokołowej platformy z kołami Mecanum oraz składowymi ruchu na płaszczyźnie przedstawiono na rys.~\ref{fig:mecanum_schemat}.
+Rozwiązaniem umożliwiającym taki ruch na czterech niezależnych napędach są koła typu Mecanum, wyposażone w szereg pasywnych rolek osadzonych na obwodzie pod określonym kątem względem osi obrotu koła \cite{siegwart2011amr, diegel2002mecanum, hynebot2026design}. Odpowiednie zestawienie kół o przeciwnie nachylonych rolkach na podwoziu (typu A i B) pozwala realizować ruch wzdłużny, ruch poprzeczny (jazdę bokiem) oraz obrót wokół osi pionowej poprzez odpowiednią kombinację prędkości obrotowych poszczególnych silników. Schemat ideowy czterokołowej platformy z kołami Mecanum oraz składowymi ruchu na płaszczyźnie przedstawiono na rys.~\ref{fig:mecanum_schemat}.
 
 \begin{figure}[!htbp]
     \centering
@@ -28,33 +28,33 @@ Rozwiązaniem umożliwiającym taki ruch na czterech niezależnych napędach są
         \draw[motion] (0.25,0.35) arc[start angle=25, end angle=260, radius=0.52];
         \node[font=\small, red!75!black] at (0.85,0.55) {$\omega$};
 
-        % Lewy przod (FL) - Typ A (rolki pochylone w dol-prawo na rzucie)
+        % Lewy przod (LP) - Typ A (rolki pochylone w dol-prawo na rzucie)
         \draw[wheel] (-2.35,1.05) rectangle (-1.85,1.95);
         \foreach \y in {1.20, 1.45, 1.70} {
             \draw[roller] (-2.30,\y+0.14) -- (-1.90,\y-0.06);
         }
-        \node[font=\footnotesize, left, align=right] at (-2.45,1.5) {\textbf{FL}\\(Typ A)};
+        \node[font=\footnotesize, left, align=right] at (-2.45,1.5) {\textbf{LP}\\(Typ A)};
 
-        % Prawy przod (FR) - Typ B (rolki pochylone w gore-prawo na rzucie)
+        % Prawy przod (PP) - Typ B (rolki pochylone w gore-prawo na rzucie)
         \draw[wheel] (1.85,1.05) rectangle (2.35,1.95);
         \foreach \y in {1.20, 1.45, 1.70} {
             \draw[roller] (1.90,\y-0.06) -- (2.30,\y+0.14);
         }
-        \node[font=\footnotesize, right, align=left] at (2.45,1.5) {\textbf{FR}\\(Typ B)};
+        \node[font=\footnotesize, right, align=left] at (2.45,1.5) {\textbf{PP}\\(Typ B)};
 
-        % Lewy tyl (RL) - Typ B
+        % Lewy tyl (LT) - Typ B
         \draw[wheel] (-2.35,-1.95) rectangle (-1.85,-1.05);
         \foreach \y in {-1.80, -1.55, -1.30} {
             \draw[roller] (-2.30,\y-0.06) -- (-1.90,\y+0.14);
         }
-        \node[font=\footnotesize, left, align=right] at (-2.45,-1.5) {\textbf{RL}\\(Typ B)};
+        \node[font=\footnotesize, left, align=right] at (-2.45,-1.5) {\textbf{LT}\\(Typ B)};
 
-        % Prawy tyl (RR) - Typ A
+        % Prawy tyl (PT) - Typ A
         \draw[wheel] (1.85,-1.95) rectangle (2.35,-1.05);
         \foreach \y in {-1.80, -1.55, -1.30} {
             \draw[roller] (1.90,\y+0.14) -- (2.30,\y-0.06);
         }
-        \node[font=\footnotesize, right, align=left] at (2.45,-1.5) {\textbf{RR}\\(Typ A)};
+        \node[font=\footnotesize, right, align=left] at (2.45,-1.5) {\textbf{PT}\\(Typ A)};
 
         % Składowe ruchu liniowego na płaszczyźnie (odsunięte na zewnątrz)
         \draw[motion] (-3.55,-0.5) -- (-3.55,0.7) node[midway, left, font=\small, red!75!black] {$v_x$};
@@ -66,19 +66,19 @@ Rozwiązaniem umożliwiającym taki ruch na czterech niezależnych napędach są
 W kontekście niniejszej pracy konstrukcja mechaniczna platformy została przygotowana przez Koło Naukowe SENSOR, dlatego przegląd literatury koncentruje się na tym, jak cechy napędu wielokierunkowego przekładają się na wymagania dla algorytmów wyznaczania prędkości kół, regulacji oraz komunikacji bezprzewodowej.
 
 \section{Przegląd metod sterowania i algorytmów kinematyki odwrotnej}
-Sterowanie platformą omnikierunkową na płaszczyźnie opiera się zazwyczaj na zadaniu pożądanego wektora ruchu kadłuba (składowych prędkości liniowych oraz prędkości kątowej obrotu) i wyznaczeniu na jego podstawie indywidualnych prędkości obrotowych czterech napędów. Algorytm kinematyki odwrotnej stanowi w tym układzie warstwę przeliczającą oczekiwany ruch całego pojazdu na wymagania dla poszczególnych kół.
+Sterowanie platformą omnikierunkową na płaszczyźnie opiera się zazwyczaj na zadaniu pożądanego wektora ruchu kadłuba (składowych prędkości liniowych oraz prędkości kątowej obrotu) i wyznaczeniu na jego podstawie indywidualnych prędkości obrotowych czterech napędów. Algorytm kinematyki odwrotnej stanowi w tym układzie warstwę przeliczającą oczekiwany ruch całego pojazdu na wymagania dla poszczególnych kół \cite{taheri2015mecanum, zeidis2019mecanum}.
 
 W praktyce sterowania robotami mobilnymi stosuje się również ograniczenia dynamiki i wygładzanie zmian zadanych wartości (np. rampy prędkości), aby ograniczyć poślizg kół oraz gwałtowne obciążenia układów napędowych przy szybkiej zmianie kierunku \cite{hynebot2026design}. Jest to szczególnie istotne podczas sterowania ręcznego za pomocą joysticka, gdzie ruch operatora bywa skokowy lub gwałtowny.
 
 \section{Algorytmy regulacji prędkości w systemach mikroprocesorowych}
-Samo przeliczenie zadanej prędkości z modelu kinematyki nie zapewnia jeszcze poprawnego ruchu platformy w warunkach rzeczywistych. Poszczególne silniki mogą wykazywać rozrzut parametrów, a na układ działają zmienne opory toczenia i zakłócenia. Z tego względu w napędach robotów mobilnych stosuje się zamknięte pętle sprzężenia zwrotnego, w których informacja o rzeczywistym ruchu (np. z enkoderów) pozwala na ciągłą korektę sygnału sterującego.
+Samo przeliczenie zadanej prędkości z modelu kinematyki nie zapewnia jeszcze poprawnego ruchu platformy w warunkach rzeczywistych. Poszczególne silniki mogą wykazywać rozrzut parametrów, a na układ działają zmienne opory toczenia i zakłócenia. Z tego względu w napędach robotów mobilnych stosuje się zamknięte pętle sprzężenia zwrotnego, w których informacja o rzeczywistym ruchu (np. z enkoderów) pozwala na ciągłą korektę sygnału sterującego \cite{astrom2006pid, brzozka2004regulatory}.
 
-W projektach systemów wbudowanych często rozdziela się realizację zadań czasowo krytycznych od obsługi komunikacji sieciowej oraz interfejsu użytkownika \cite{masi2025wifi_robot}. Takie rozdzielenie ułatwia utrzymanie stabilnej pętli wykonawczej i regulacyjnej, nawet gdy w warstwie komunikacji lub aplikacji nadrzędnej pojawiają się chwilowe opóźnienia czy nierównomierności.
+W projektach systemów wbudowanych często rozdziela się realizację zadań czasowo krytycznych od obsługi komunikacji sieciowej oraz interfejsu użytkownika \cite{grega2004sterowanie, masi2025wifi_robot}. Takie rozdzielenie ułatwia utrzymanie stabilnej pętli wykonawczej i regulacyjnej, nawet gdy w warstwie komunikacji lub aplikacji nadrzędnej pojawiają się chwilowe opóźnienia czy nierównomierności.
 
 \section{Protokoły transmisji danych w systemach sterowania bezprzewodowego}
-W zdalnie sterowanych platformach mobilnych powszechnie wykorzystuje się łączność Wi-Fi, w tym tryby pozwalające mikrokontrolerowi (np. z rodziny ESP32) utworzyć własny punkt dostępowy do bezpośredniej współpracy z urządzeniem sterującym \cite{khan2026esp32_wifi}. Pozwala to na sprawne nawiązanie połączenia w warunkach laboratoryjnych lub testowych bez konieczności polegania na zewnętrznej sieci.
+W zdalnie sterowanych platformach mobilnych powszechnie wykorzystuje się łączność Wi-Fi w standardzie IEEE~802.11 \cite{ieee80211_2020}, w tym tryby pozwalające mikrokontrolerowi (np. z rodziny ESP32) utworzyć własny punkt dostępowy do bezpośredniej współpracy z urządzeniem sterującym \cite{khan2026esp32_wifi}. Pozwala to na sprawne nawiązanie połączenia w warunkach laboratoryjnych lub testowych bez konieczności polegania na zewnętrznej sieci.
 
-Istotnym elementem bezpiecznej komunikacji bezprzewodowej w układach napędowych jest kontrola ciągłości i aktualności odbieranych ramek sterujących. W praktyce stosuje się mechanizmy nadzorujące (\textit{watchdog}), które po przekroczeniu zadanego czasu bez odebrania nowej komendy zatrzymują napędy lub przełączają układ w stan bezpieczny, ograniczając ryzyko niekontrolowanego ruchu po utracie łączności \cite{khan2026esp32_wifi, hynebot2026design}. Ogólny schemat bezprzewodowego toru sterowania z mechanizmem \textit{watchdog} przedstawiono na rys.~\ref{fig:tor_sterowania_watchdog}.
+Istotnym elementem bezpiecznej komunikacji bezprzewodowej w układach napędowych (szczególnie przy wykorzystaniu bezpołączeniowego protokołu UDP \cite{postel1980udp}) jest kontrola ciągłości i aktualności odbieranych ramek sterujących. W praktyce stosuje się mechanizmy nadzorujące (\textit{watchdog}), które po przekroczeniu zadanego czasu bez odebrania nowej komendy zatrzymują napędy lub przełączają układ w stan bezpieczny, ograniczając ryzyko niekontrolowanego ruchu po utracie łączności \cite{khan2026esp32_wifi, hynebot2026design}. Ogólny schemat bezprzewodowego toru sterowania z mechanizmem \textit{watchdog} przedstawiono na rys.~\ref{fig:tor_sterowania_watchdog}.
 
 \begin{figure}[!htbp]
     \centering

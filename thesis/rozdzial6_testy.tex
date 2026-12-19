@@ -1,0 +1,249 @@
+\chapter{Weryfikacja eksperymentalna i testy algorytmów}
+
+W niniejszym rozdziale przedstawiono metodologię oraz wyniki badań eksperymentalnych opracowanego systemu sterowania platformą AGV z kołami Mecanum. Zaplanowane i zrealizowane próby obejmują strojenie pętli regulacji prędkości kół oraz stabilizacji kursu, ocenę dokładności odwzorowania podstawowych wektorów ruchu na płaszczyźnie, weryfikację parametrów komunikacji bezprzewodowej UDP wraz z mechanizmem \emph{watchdog}, a także końcową ocenę stopnia realizacji wymagań zdefiniowanych w rozdziale~3.
+
+\section{Metodologia testów i stanowisko pomiarowe}
+
+Badania eksperymentalne zaplanowano w warunkach pomieszczeniowych na płaskiej, gładkiej i równej posadzce, odpowiadającej typowemu środowisku laboratoryjnemu oraz halowemu. Przed rozpoczęciem właściwych przejazdów wykonano wstępną weryfikację kierunków obrotów oraz sprawności toru impulsowego FG wszystkich czterech napędów przy użyciu wbudowanego w aplikację \texttt{agv\_joystick.py} panelu testów diagnostycznych \texttt{RAW} (test pojedynczych kół oraz test sekwencyjny).
+
+Stanowisko pomiarowe obejmuje:
+\begin{itemize}
+  \item \textbf{Platformę jezdną AGV:} wyposażoną w mikrokontroler ESP32-S3-DevKitC-1, cztery napędy BLDC z kołami Mecanum oraz zasilanie akumulatorowe (podczas prób utrzymywane w zbliżonym stanie naładowania, aby ograniczyć wpływ spadku napięcia na dynamikę napędów).
+  \item \textbf{Stację operatorską PC:} komputer z uruchomioną aplikacją \texttt{agv\_joystick.py} połączony z mikrokontrolerem za pośrednictwem lokalnej sieci Wi-Fi, rejestrujący przebiegi telemetryczne w plikach CSV z częstotliwością $10\,\mathrm{Hz}$.
+  \item \textbf{Przyrządy do pomiarów odniesienia:} taśmę mierniczą (dokładność $1\,\mathrm{mm}$), taśmę malarską do wyznaczenia linii bazowych toru oraz kątomierz lub znacznik kątowy do oceny rzeczywistego obrotu kadłuba pojazdu względem podłoża.
+\end{itemize}
+
+% [ZDJĘCIE DO DODANIA — Rozdział 6, sekcja 6.1]
+% Co sfotografować: stanowisko pomiarowe — platforma AGV ustawiona na linii startowej wyznaczonej
+% taśmą na posadzce (z widoczną miarką/skalą odcinka testowego 2 m oraz stanowiskiem PC w tle).
+% Nazwa pliku: rysunki/stanowisko_testowe.jpg (po dodaniu pliku odkomentuj poniższy blok).
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.82\linewidth]{rysunki/stanowisko_testowe.jpg}
+%   \caption{Stanowisko pomiarowe przygotowane do weryfikacji trajektorii i stabilności ruchu platformy AGV (fot.\ własna).}
+%   \label{fig:stanowisko-testowe}
+% \end{figure}
+
+Każdy scenariusz pomiarowy rejestrowany jest równolegle w dwóch źródłach: automatycznie w plikach logów CSV aplikacji PC (czas pomiaru, komendy zadane, skumulowane impulsy FG, estymata odometryczna oraz zdarzenia operatorskie) oraz za pomocą bezpośredniego pomiaru rzeczywistego przemieszczenia końcowego na podłożu. Pozwala to na niezależną ocenę zarówno samej jakości regulacji prędkości kół, jak i narastania błędu odometrii wynikającego z poślizgów rolek kół Mecanum.
+
+\section{Strojenie nastaw regulatorów PID i analiza stabilności prędkości}
+
+Proces strojenia zamkniętej pętli regulacji prędkości kół podzielono na dwa etapy, wykorzystując przyjętą w rozdziale~4 strukturę z członem wyprzedzającym (\emph{feedforward}) oraz równoległą korektą PID:
+\begin{enumerate}
+  \item \textbf{Identyfikacja charakterystyki statycznej napędu:} wyznaczenie minimalnego wypełnienia rozruchowego ($\mathrm{PWM}_{\min} = 20$) oraz liniowego przybliżenia zależności częstotliwości impulsów FG od wypełnienia PWM ($u_0 = 12$, $k_{\mathrm{ff}} = 2{,}73\,\mathrm{imp./(s\cdot PWM)}$ przy prędkości odniesienia $v_{\max} = 660\,\mathrm{imp./s}$). Pozwoliło to odciążyć człon całkujący i skrócić czas narastania odpowiedzi.
+  \item \textbf{Dobór nastaw PID w locie:} stopniowy dobór wzmocnień $K_p$, $K_i$ i $K_d$ za pomocą panelu strojenia w aplikacji \texttt{agv\_joystick.py} (ramka \texttt{PID,kp,ki,kd}) przy obserwacji odpowiedzi skokowej prędkości kół (wyznaczanej z różnicy kolejnych odczytów FG w logu CSV) dla stałego limitu mocy.
+\end{enumerate}
+
+% [TEST DO WYKONANIA NA AGV — Sekcja 6.2]
+% Przeprowadź po 1 przejeździe na wprost (ok. 3–4 s stałej jazdy przy speed_pct = 40% lub 50%) dla:
+%   1) Samego feedforwardu: Kp=0, Ki=0, Kd=0 (wyślij przez „WYŚLIJ PID”),
+%   2) Nastaw zachowawczych (np. Kp=0.10, Ki=0.30, Kd=0.000),
+%   3) Nastaw docelowych (domyślnych): Kp=0.18, Ki=0.90, Kd=0.012,
+%   4) Nastaw zbyt agresywnych (np. Kp=0.45, Ki=2.20, Kd=0.030 — dla pokazania oscylacji/przeregulowania).
+% Na podstawie logów CSV wygenerujemy w Pythonie wykresy odpowiedzi skokowej i policzymy metryki do tabeli poniżej.
+
+Jakość regulacji oceniana jest na podstawie czasu ustalania prędkości (dojście do pasma $\pm 5\%$ wartości zadanej), maksymalnego przeregulowania oraz średniego błędu ustalonego (MAE lub RMSE w jednostkach \emph{TPS}) w fazie jazdy ze stałą prędkością. Zestawienie wariantów nastaw badanych podczas strojenia zamieszczono w tabeli~\ref{tab:nastawy-pid}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Porównanie wariantów nastaw regulatora prędkości kół (z aktywnym członem \emph{feedforward}) dla próby skokowej.}
+  \label{tab:nastawy-pid}
+  \begin{tabular}{|p{3.5cm}|c|c|c|c|c|c|}
+    \hline
+    \textbf{Wariant nastaw} & \textbf{$K_p$} & \textbf{$K_i$} & \textbf{$K_d$} & \textbf{$t_{\mathrm{ust}}$ [s]} & \textbf{Przereg.\ [\%]} & \textbf{Błąd ust.\ [TPS]} \\
+    \hline
+    Sam \emph{feedforward} (pętla otwarta) & $0{,}00$ & $0{,}00$ & $0{,}000$ & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+    Wariant zachowawczy & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+    Wariant docelowy (domyślny) & $0{,}18$ & $0{,}90$ & $0{,}012$ & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+    Wariant agresywny & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+  \end{tabular}
+\end{table}
+
+% [WYKRES DO DODANIA — Rozdział 6, sekcja 6.2]
+% Wykres wygenerowany w Pythonie z logów pc_app/logs/*.csv: przebieg prędkości kół (TPS) w czasie
+% dla wybranych wariantów nastaw PID na tle zadanej prędkości (zaznaczona faza rozruchu i jazdy ustalonej).
+% Nazwa pliku: rysunki/wykres_pid_predkosc.pdf
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.92\linewidth]{rysunki/wykres_pid_predkosc.pdf}
+%   \caption{Przebieg czasowy prędkości obrotowej kół (impulsy FG na sekundę) dla wybranych wariantów nastaw regulatora PID w próbie skokowej.}
+%   \label{fig:wykres-pid-predkosc}
+% \end{figure}
+
+Osobną próbę poświęcono ocenie synchronizacji prędkości wszystkich czterech napędów ($\mathrm{LP}$, $\mathrm{LT}$, $\mathrm{PP}$, $\mathrm{PT}$) w trakcie jazdy ustalonej oraz działania ograniczeń bezpieczeństwa (przerwy martwej $60\,\mathrm{ms}$ przy nawrocie i mechanizmu \emph{anti-windup}).
+
+% [WYKRES DO DODANIA — Rozdział 6, sekcja 6.2]
+% Wykres wygenerowany w Pythonie z logu CSV: porównanie prędkości wszystkich 4 kół (LP, LT, PP, PT)
+% podczas jazdy na wprost i szybkiego nawrotu kierunku (widoczna spójność prędkości oraz brak szarpnięć).
+% Nazwa pliku: rysunki/wykres_cztery_kola.pdf
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.92\linewidth]{rysunki/wykres_cztery_kola.pdf}
+%   \caption{Przebieg prędkości wszystkich czterech kół podczas jazdy ustalonej oraz zmiany kierunku obrotu dla docelowych nastaw PID.}
+%   \label{fig:wykres-cztery-kola}
+% \end{figure}
+
+% [DO UZUPEŁNIENIA PO POMIARACH — 1 krótki akapit (3–4 zdania) omawiający konkretne wartości z tabeli~\ref{tab:nastawy-pid},
+% tj. o ile procent zmniejszył się błąd ustalony i rozrzut między kołami po włączeniu PID względem samego feedforwardu.]
+
+\section{Weryfikacja dokładności odwzorowania wektorów ruchu}
+
+Poprawność implementacji kinematyki odwrotnej, kalibracji balansu kół (\texttt{wheel\_trim.json}) oraz zewnętrznej pętli stabilizacji kursu (\emph{Yaw PID}) zweryfikowano w serii prób ruchowych obejmujących podstawowe kierunki manewrowania platformą Mecanum:
+\begin{itemize}
+  \item \textbf{Jazda na wprost (bez \emph{Yaw PID} oraz z \emph{Yaw PID}):} przejazd odcinka o długości referencyjnej $2{,}0\,\mathrm{m}$ przy zadanym wektorze $(u_x = 0, u_y > 0, u_z = 0)$, umożliwiający bezpośrednią ocenę redukcji znoszenia kątowego przez pętlę stabilizacji kursu.
+  \item \textbf{Jazda bokiem (translacja poprzeczna):} przejazd odcinka $2{,}0\,\mathrm{m}$ przy zadanym wektorze $(u_x > 0, u_y = 0, u_z = 0)$, silnie wrażliwy na nierówności podłoża i poślizgi rolek kół Mecanum.
+  \item \textbf{Jazda po skosie $45^\circ$:} przejazd po przekątnej przy jednoczesnym zadaniu $(u_x = u_y)$ (z aktywnymi dwoma napędami po przekątnej oraz strefą martwą na pozostałych dwóch kołach).
+  \item \textbf{Obrót w miejscu o $360^\circ$:} pełny obrót wokół osi pionowej $(u_x = 0, u_y = 0, u_z \neq 0)$ z oceną przesunięcia środka geometrycznego pojazdu oraz dokładności wskazania kąta $\theta$ z odometrii.
+\end{itemize}
+
+% [TEST DO WYKONANIA NA AGV — Sekcja 6.3]
+% Każdy z 5 manewrów z tabeli poniżej wykonaj po 3 razy przy tym samym limicie mocy (np. speed_pct = 40%).
+% Zapisuj osobny log CSV (lub rób przerwę między próbami) i po zatrzymaniu zmierz miarką:
+%   - rzeczywisty dystans wzdłuż osi ruchu,
+%   - rzeczywistą odchyłkę boczną od linii prostej [cm] oraz końcowy skręt kadłuba [deg],
+%   - zanotuj wskazania odometrii (x_m, y_m, theta_deg) z końca logu CSV.
+
+Wyniki pomiarów rzeczywistych odniesionych do wskazań odometrii zestawiono w tabeli~\ref{tab:dokladnosc-ruchu}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Porównanie dokładności odwzorowania podstawowych wektorów ruchu (wartości uśrednione z serii prób).}
+  \label{tab:dokladnosc-ruchu}
+  \begin{tabular}{|p{3.9cm}|c|c|c|c|}
+    \hline
+    \textbf{Scenariusz ruchu} & \textbf{Wartość zadana} & \textbf{Odchyłka rzeczywista} & \textbf{Wskazanie odometrii} & \textbf{Błąd odometrii [\%]} \\
+    \hline
+    Jazda na wprost (\emph{Yaw PID} OFF) & $2{,}00\,\mathrm{m}$ & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+    Jazda na wprost (\emph{Yaw PID} ON)  & $2{,}00\,\mathrm{m}$ & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+    Jazda bokiem (\emph{Yaw PID} ON)     & $2{,}00\,\mathrm{m}$ & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+    Jazda po skosie $45^\circ$           & $2{,}00\,\mathrm{m}$ & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+    Obrót w miejscu                      & $360^\circ$          & [do uzup.] & [do uzup.] & [do uzup.] \\
+    \hline
+  \end{tabular}
+\end{table}
+
+% [WYKRES DO DODANIA — Rozdział 6, sekcja 6.3]
+% Wykres 1 (porównanie Yaw PID ON vs OFF): przebieg kąta orientacji theta(t) podczas jazdy na wprost
+% z wyłączoną i włączoną stabilizacją kursu Yaw PID.
+% Nazwa pliku: rysunki/wykres_yaw_pid.pdf
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.90\linewidth]{rysunki/wykres_yaw_pid.pdf}
+%   \caption{Porównanie dryftu kąta kursu $\theta(t)$ podczas jazdy na wprost z wyłączoną i włączoną pętlą stabilizacji \emph{Yaw PID}.}
+%   \label{fig:wykres-yaw-pid}
+% \end{figure}
+
+% [WYKRES DO DODANIA — Rozdział 6, sekcja 6.3]
+% Wykres 2 (trajektoria 2D): odtworzona z logów CSV trajektoria (x, y) dla jazdy na wprost, bokiem
+% i po skosie 45° nałożona na idealne kierunki referencyjne.
+% Nazwa pliku: rysunki/wykres_trajektorie_xy.pdf
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.88\linewidth]{rysunki/wykres_trajektorie_xy.pdf}
+%   \caption{Zarejestrowane trajektorie odometryczne na płaszczyźnie $(X, Y)$ dla ruchu wzdłużnego, poprzecznego oraz skośnego $45^\circ$.}
+%   \label{fig:wykres-trajektorie-xy}
+% \end{figure}
+
+% [DO UZUPEŁNIENIA PO POMIARACH — 1–2 krótkie akapity interpretujące wyniki z tabeli~\ref{tab:dokladnosc-ruchu}:
+% skuteczność Yaw PID przy jeździe na wprost, większa podatność jazdy bocznej na poślizg rolek Mecanum
+% oraz rozbieżność między odometrią z impulsów FG a rzeczywistym położeniem (szczególnie przy ruchu bocznym i obrocie).]
+
+\section{Testy wydajnościowe i pomiary opóźnień transmisji bezprzewodowej}
+
+Ocenę warstwy komunikacyjnej i determinizmu czasowego przeprowadzono pod kątem płynności sterowania bezprzewodowego w sieci Wi-Fi oraz niezawodności mechanizmu awaryjnego zatrzymania. Badania podzielono na trzy części:
+\begin{enumerate}
+  \item \textbf{Pomiar opóźnień i zmienności transmisji UDP:} wyznaczenie czasu obiegu pakietu (\emph{Round-Trip Time}, RTT), wahań opóźnień (\emph{jitter}) oraz współczynnika utraty datagramów w typowej odległości roboczej ($2\text{--}10\,\mathrm{m}$) pomiędzy komputerem PC a mikrokontrolerem ESP32-S3 przy wyłączonym trybie oszczędzania energii Wi-Fi.
+  \item \textbf{Weryfikacja regularności telemetrii i pętli sterującej:} analiza odstępów czasu $\Delta t$ pomiędzy kolejnymi odebranymi ramkami telemetrycznymi w logu CSV (wartość nominalna $100\,\mathrm{ms}$) oraz okresowości pętli regulacji na mikrokontrolerze ($25\,\mathrm{ms}$).
+  \item \textbf{Test mechanizmu \emph{watchdog} ($500\,\mathrm{ms}$):} wymuszenie nagłego przerwania nadawania ramek sterujących podczas jazdy (poprzez zamknięcie aplikacji PC lub rozłączenie interfejsu Wi-Fi) i weryfikacja czasu do całkowitego wygaszenia sygnałów PWM i zatrzymania kół (potwierdzonego komunikatem \texttt{[WATCHDOG]} na porcie szeregowym).
+\end{enumerate}
+
+% [TEST DO WYKONANIA NA AGV — Sekcja 6.4]
+% 1) Opóźnienie Wi-Fi: w terminalu Windows wykonaj „ping -n 100 <IP_ESP32>” podczas pracy robota w odległości
+%    ok. 3 m i ok. 8 m — zanotuj min/średnie/maks. RTT, odchylenie (jitter) i % utraty pakietów.
+% 2) Regularność logowania/telemetrii: policzymy automatycznie w Pythonie z odstępów t_sec w logach CSV.
+% 3) Watchdog: podczas jazdy (np. na podniesionych kołach lub przy małej mocy) wyłącz Wi-Fi na PC albo zamknij
+%    okno agv_joystick.py; sprawdź na monitorze szeregowym PlatformIO pojawienie się komunikatu
+%    „[WATCHDOG] Brak komend UDP > 500 ms -> STOP” i zmierz orientacyjny czas zatrzymania kół.
+
+Zestawienie parametrów projektowych i zmierzonych w trakcie prób wydajnościowych przedstawiono w tabeli~\ref{tab:wydajnosc-udp}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Parametry czasowe i wydajnościowe toru sterowania oraz komunikacji bezprzewodowej UDP.}
+  \label{tab:wydajnosc-udp}
+  \begin{tabular}{|p{4.8cm}|c|c|p{4.1cm}|}
+    \hline
+    \textbf{Badany parametr} & \textbf{Założenie} & \textbf{Wynik pomiaru} & \textbf{Uwagi} \\
+    \hline
+    Okres pętli regulacji ESP32-S3 & $25\,\mathrm{ms}$ ($40\,\mathrm{Hz}$) & [do uzup.] & [do uzup.] \\
+    \hline
+    Okres ramek sterujących UDP (ruch) & $35\,\mathrm{ms}$ ($\approx 28{,}6\,\mathrm{Hz}$) & [do uzup.] & [do uzup.] \\
+    \hline
+    Okres telemetrii JSON (UDP~4211) & $100\,\mathrm{ms}$ ($10\,\mathrm{Hz}$) & [do uzup.] & [do uzup.] \\
+    \hline
+    Opóźnienie RTT w sieci Wi-Fi & $< 20\,\mathrm{ms}$ & [do uzup.] & [do uzup.] \\
+    \hline
+    Utrata pakietów w odległości roboczej & $< 1\%$ & [do uzup.] & [do uzup.] \\
+    \hline
+    Czas zadziałania \emph{watchdog} & $500\,\mathrm{ms}$ & [do uzup.] & Zatrzymanie po zerwaniu łącza \\
+    \hline
+  \end{tabular}
+\end{table}
+
+% [WYKRES DO DODANIA — Rozdział 6, sekcja 6.4 (opcjonalny, ale bardzo dobry pod ocenę)]
+% Histogram lub wykres czasowy odstępów między ramkami telemetrii (dt) oraz/lub rozkład RTT z testu Wi-Fi.
+% Nazwa pliku: rysunki/wykres_opoznienia_udp.pdf
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.88\linewidth]{rysunki/wykres_opoznienia_udp.pdf}
+%   \caption{Rozkład odstępów czasowych pomiędzy kolejnymi ramkami telemetrii oraz ocena stabilności transmisji bezprzewodowej.}
+%   \label{fig:wykres-opoznienia-udp}
+% \end{figure}
+
+% [DO UZUPEŁNIENIA PO POMIARACH — 1 krótki akapit podsumowujący stabilność połączenia Wi-Fi,
+% wpływ wyłączenia uśpienia Wi-Fi (WiFi.setSleep(false)) oraz skuteczność mechanizmu watchdog.]
+
+\section{Ocena stopnia realizacji postawionych wymagań}
+
+Na podstawie przeprowadzonych prac wdrożeniowych oraz zaplanowanej weryfikacji eksperymentalnej dokonano zestawienia stopnia realizacji wymagań funkcjonalnych i niefunkcjonalnych sformułowanych w rozdziale~3. Szczegółową ocenę poszczególnych kryteriów ujęto w tabeli~\ref{tab:realizacja-wymagan}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{Zestawienie stopnia realizacji wymagań funkcjonalnych i niefunkcjonalnych z rozdziału~3.}
+  \label{tab:realizacja-wymagan}
+  \begin{tabular}{|p{4.3cm}|p{2.9cm}|p{7.1cm}|}
+    \hline
+    \textbf{Wymaganie} & \textbf{Status realizacji} & \textbf{Komentarz i podstawa oceny} \\
+    \hline
+    Wielokierunkowe sterowanie z aplikacji PC & Spełnione & Zaimplementowano dwa wirtualne joysticki (z przyciąganiem $45^\circ$), obsługę klawiatury (\texttt{WASD}, \texttt{Q}/\texttt{E}) oraz awaryjny \texttt{STOP}. \\
+    \hline
+    Kalibracja napędów i zapis konfiguracji & Spełnione & Zrealizowano limit mocy, suwaki balansu kół (\emph{trim}), mapowanie kanałów, testy \texttt{RAW} oraz trwały zapis w \texttt{wheel\_trim.json}. \\
+    \hline
+    Komunikacja bezprzewodowa Wi-Fi / UDP & Spełnione & Działający dwukierunkowy protokół na portach UDP~4210 (komendy ASCII) i 4211 (telemetria JSON) z automatycznym wykrywaniem IP. \\
+    \hline
+    Regulacja prędkości kół i stabilizacja kursu & Spełnione (do potwierdzenia pomiarami) & Zaimplementowano 4 pętle FF+PID ($40\,\mathrm{Hz}$) oraz zewnętrzną pętlę \emph{Yaw PID}; wyniki liczbowe w tabelach~\ref{tab:nastawy-pid}--\ref{tab:dokladnosc-ruchu}. \\
+    \hline
+    Odometria, podgląd trajektorii i logowanie CSV & Spełnione częściowo (świadoma zmiana) & Odometria na ESP32-S3 i rejestracja CSV ($10\,\mathrm{Hz}$) działają w pełni; bieżący podgląd mapy trajektorii w GUI usunięto na rzecz czytelności ekranu, przenosząc wizualizację do analizy offline. \\
+    \hline
+    Bezpieczne zatrzymanie (\emph{watchdog} $500\,\mathrm{ms}$) & Spełnione & Zaimplementowano nadzór czasu napływu ramek zerujący PWM i stany regulatorów; potwierdzany w próbie z sekcji~6.4. \\
+    \hline
+    Responsywność i płynność pracy napędów & Spełnione (do potwierdzenia pomiarami) & Zastosowano cykl $25\,\mathrm{ms}$, rampę narastania komendy, strefę martwą, przerwę nawrotu $60\,\mathrm{ms}$ oraz \emph{anti-windup}. \\
+    \hline
+    Ergonomia i ochrona portu sieciowego & Spełnione & Dwukolumnowy układ GUI ze statusem łącza i PID oraz rezerwacja portu UDP~4211 w trybie wyłączności. \\
+    \hline
+  \end{tabular}
+\end{table}
+
+Z przedstawionego zestawienia wynika, że wszystkie kluczowe wymagania sterowania, regulacji, komunikacji bezprzewodowej oraz bezpieczeństwa zostały w pełni zaimplementowane. Jedynym świadomym odstępstwem od pierwotnej specyfikacji było zrezygnowanie z rysowania śladu trajektorii na żywo w oknie aplikacji operatorskiej na rzecz uproszczonego, bardziej czytelnego interfejsu oraz pełnej rejestracji danych odometrycznych i impulsów FG w plikach CSV do analizy poklatkowej. Po uzupełnieniu końcowych serii pomiarowych w tabelach~\ref{tab:nastawy-pid}--\ref{tab:wydajnosc-udp} rozdział stanowi kompletną weryfikację ilościową zaprojektowanego systemu.

@@ -1,13 +1,22 @@
 \chapter*{Streszczenie}
 \addcontentsline{toc}{chapter}{Streszczenie}
 
-Niniejsza praca inżynierska poświęcona jest projektowi i implementacji algorytmów sterowania ruchem oraz aplikacji użytkownika dla wielokierunkowej platformy mobilnej typu AGV wyposażonej w cztery koła typu Mecanum...
-% Tutaj dopiszemy resztę streszczenia po ukończeniu części praktycznej!
+Niniejsza praca inżynierska poświęcona jest zaprojektowaniu, implementacji oraz weryfikacji eksperymentalnej algorytmów sterowania ruchem i aplikacji operatorskiej dla czterokołowej, wielokierunkowej platformy mobilnej typu AGV z kołami Mecanum. Przyjęto architekturę rozproszoną, oddzielającą pętle regulacji czasu rzeczywistego uruchamiane na mikrokontrolerze ESP32-S3 od warstwy interfejsu użytkownika, kalibracji i akwizycji danych na komputerze PC.
+
+W warstwie wbudowanej (PlatformIO, C++) zaimplementowano deterministyczną pętlę sterowania pracującą z częstotliwością $40\,\mathrm{Hz}$, obejmującą cztery niezależne regulatory prędkości kół typu \emph{feedforward}+PID z filtracją EMA oraz warunkowym mechanizmem \emph{anti-windup}, zewnętrzną pętlę stabilizacji kursu (\emph{Yaw PID}), estymację odometrii na podstawie przerwań sygnału FG oraz bezpieczne sterowanie silnikami BLDC za pomocą sygnałów PWM o częstotliwości $20\,\mathrm{kHz}$. Komunikację bezprzewodową oparto na autorskim, dwuportowym protokole UDP po sieci Wi-Fi z programowym mechanizmem \emph{watchdog} ($500\,\mathrm{ms}$). Po stronie komputera PC opracowano w języku Python aplikację \texttt{agv\_joystick.py} (Tkinter) wyposażoną w wirtualne joysticki, obsługę klawiatury, przeliczanie kinematyki odwrotnej, strojenie nastaw PID w locie, trwałą kalibrację w pliku \texttt{wheel\_trim.json}, panel testów diagnostycznych \texttt{RAW} oraz rejestrację przebiegów w formacie CSV.
+
+\vspace{0.4cm}
+\noindent\textbf{Słowa kluczowe:} AGV, koła Mecanum, ESP32-S3, kinematyka odwrotna, regulator PID, stabilizacja kursu, UDP, Python, wirtualny joystick.
 
 \vspace{1cm}
 
 \section*{Abstract}
 
-This engineering thesis presents the design and implementation of motion control algorithms and a user application for an omnidirectional AGV mobile platform equipped with four Mecanum wheels...
+This engineering thesis presents the design, implementation, and experimental verification of motion control algorithms and an operator application for a four-wheeled omnidirectional AGV mobile platform equipped with Mecanum wheels. A distributed software architecture was adopted to separate real-time control loops running on an ESP32-S3 microcontroller from the user interface, calibration, and data logging layer on a host PC.
+
+The embedded firmware (PlatformIO, C++) implements a deterministic $40\,\mathrm{Hz}$ control loop consisting of four independent feedforward+PID wheel velocity controllers with EMA filtering and conditional anti-windup, an outer heading stabilization loop (Yaw PID), midpoint odometry based on FG pulse interrupts, and safe $20\,\mathrm{kHz}$ PWM actuation for BLDC motor drivers. Wireless communication relies on a custom dual-port UDP protocol over Wi-Fi protected by a $500\,\mathrm{ms}$ software watchdog. On the PC side, a standalone Python/Tkinter application (\texttt{agv\_joystick.py}) provides dual virtual joysticks, keyboard control, inverse kinematics computation, live PID tuning, persistent calibration via \texttt{wheel\_trim.json}, raw diagnostic tests, and $10\,\mathrm{Hz}$ CSV telemetry logging for quantitative evaluation.
+
+\vspace{0.4cm}
+\noindent\textbf{Keywords:} AGV, Mecanum wheels, ESP32-S3, inverse kinematics, PID controller, heading stabilization, UDP, Python, virtual joystick.
 
 \cleardoublepage

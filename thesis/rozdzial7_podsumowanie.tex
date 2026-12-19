@@ -1,0 +1,41 @@
+\chapter{Podsumowanie i wnioski}
+
+\section{Podsumowanie osiągniętych rezultatów i wkład własny}
+
+W ramach niniejszej pracy zaprojektowano i zaimplementowano kompletny, rozproszony system sterowania ruchem wielokierunkowej platformy mobilnej AGV z kołami Mecanum. Opracowane rozwiązanie połączyło deterministyczną warstwę regulacji czasu rzeczywistego na mikrokontrolerze ESP32-S3 z lekkim protokołem bezprzewodowym UDP oraz dedykowaną aplikacją operatorską w języku Python, spełniając postawiony w rozdziale~1 cel pracy.
+
+Do głównych rezultatów stanowiących wkład własny autora należą:
+\begin{itemize}
+  \item \textbf{Oprogramowanie wbudowane na ESP32-S3 (PlatformIO, C++):} implementacja pętli regulacji czasu rzeczywistego o częstotliwości $40\,\mathrm{Hz}$ obejmującej cztery niezależne regulatory prędkości kół typu \emph{feedforward}+PID z filtracją EMA i warunkowym mechanizmem \emph{anti-windup}, zewnętrzną pętlę stabilizacji kursu (\emph{Yaw PID}), bezstratne zliczanie impulsów FG w przerwaniach zewnętrznych oraz estymację odometrii metodą punktu środkowego.
+  \item \textbf{Bezpieczna warstwa sterowania napędami BLDC:} generacja czterech niezależnych sygnałów PWM o częstotliwości $20\,\mathrm{kHz}$ z odwróconą logiką wypełnienia, strefą martwą komend oraz $60$-milisekundową przerwą martwą przy zmianie kierunku obrotu.
+  \item \textbf{Autorski protokół komunikacji bezprzewodowej UDP:} rozdzielona transmisja komend ASCII (port 4210) i telemetrii JSON (port 4211, $10\,\mathrm{Hz}$) z automatycznym wykrywaniem adresu IP, wyborem wyłącznie najnowszej ramki prędkości oraz programowym mechanizmem \emph{watchdog} ($500\,\mathrm{ms}$).
+  \item \textbf{Aplikacja operatorska PC (\texttt{agv\_joystick.py}):} wieloplatformowy interfejs graficzny (Python~3, Tkinter) bez zależności zewnętrznych, oferujący dwa wirtualne joysticki, sterowanie klawiaturą, przeliczanie kinematyki odwrotnej z rampą narastania, strojenie nastaw PID w locie, trwałą kalibrację w pliku \texttt{wheel\_trim.json}, panel testów \texttt{RAW} oraz automatyczną rejestrację logów pomiarowych w formacie CSV.
+\end{itemize}
+
+Zgodnie z założeniami rozdziału~1 zakres wkładu własnego dotyczy wyłącznie warstwy algorytmicznej, programistycznej i komunikacyjnej, przy wykorzystaniu gotowej platformy mechaniczno-napędowej opracowanej przez Koło Naukowe SENSOR.
+
+% [DO UZUPEŁNIENIA PO POMIARACH — 2–3 zdania podsumowujące końcowe wyniki z rozdziału 6:
+% np. potwierdzoną redukcję błędu prędkości i dryftu kursu przez PID/Yaw PID, zmierzone opóźnienie Wi-Fi
+% oraz pozytywny wynik testu watchdoga 500 ms.]
+
+\section{Opis napotkanych trudności i sposobów ich rozwiązania}
+
+W trakcie projektowania, uruchamiania i integracji oprogramowania ze sprzętem napotkano szereg praktycznych problemów inżynierskich, które wymagały wprowadzenia dedykowanych rozwiązań programowych:
+\begin{itemize}
+  \item \textbf{Odwrócona logika sygnału PWM i szarpnięcia przy rozruchu:} zastosowane sterowniki silników BLDC reagują na odwróconą logikę wejścia prędkości (stan wysoki $3{,}3\,\mathrm{V}$ oznacza zatrzymanie, a $0\,\mathrm{V}$ prędkość maksymalną). Rozwiązano to poprzez inwersję sprzętowego wypełnienia LEDC oraz wstępne ustawienie stanu wysokiego na wyjściach jeszcze przed konfiguracją peryferium PWM, co wyeliminowało niekontrolowane ruszenie kół po włączeniu zasilania.
+  \item \textbf{Udary mechaniczne przy gwałtownej zmianie kierunku:} bezpośrednie przełączanie linii kierunku podczas obrotu kół powodowało wyraźne szarpnięcia i ryzyko przeciążenia przekładni. Wprowadzono programowy mechanizm bezpiecznego nawrotu z wygaszeniem PWM na czas $60\,\mathrm{ms}$ przed zmianą stanu linii kierunku oraz strefę martwą komendy eliminującą drgania kół na postoju i podczas jazdy po skosie.
+  \item \textbf{Współdzielenie pinów na płytce ESP32-S3-DevKitC-1:} narzucone okablowanie platformy wykorzystywało wyprowadzenie \texttt{GPIO48} (współdzielone z diodą RGB) oraz linie \texttt{GPIO40}--\texttt{GPIO42} (domyślny interfejs JTAG). Potwierdzono ich poprawne działanie w trybie GPIO przy konfiguracji wejść z wewnętrznym podciąganiem, dokumentując jednocześnie zalecenie przeniesienia tych sygnałów w kolejnej wersji elektroniki.
+  \item \textbf{Wahania opóźnień sieci Wi-Fi i kolejkowanie ramek UDP:} domyślny tryb oszczędzania energii interfejsu Wi-Fi wprowadzał nieregularne opóźnienia, a nagromadzenie datagramów w buforze mogło powodować opóźnione wykonywanie starych komend. Problem wyeliminowano przez wyłączenie uśpienia modułu radiowego, opróżnianie całej kolejki UDP w każdym obiegu pętli z aplikacją wyłącznie najnowszej ramki prędkości oraz dwukrotne wysyłanie ramki zatrzymania przy zwolnieniu sterowania.
+  \item \textbf{Przejrzystość interfejsu operatora i ergonomia badań:} pierwotna koncepcja aplikacji z dodatkowym podglądem wykresu trajektorii na żywo okazała się mało czytelna na mniejszych ekranach podczas dynamicznego sterowania. Zdecydowano się na przejrzysty układ dwukolumnowy prezentujący kluczowe wskaźniki stanu (łączenie, komendy, aktywne nastawy PID), przenosząc pełną analizę trajektorii i przebiegów prędkości do trybu offline na podstawie rejestrowanych plików CSV.
+\end{itemize}
+
+\section{Krytyczna refleksja nad przyjętymi metodami}
+
+Zastosowana architektura spełnia założenia projektu demonstracyjno-badawczego, jednak krytyczna analiza ujawnia istotne ograniczenia wynikające z przyjętych uproszczeń sprzętowych i programowych:
+\begin{itemize}
+  \item \textbf{Ograniczenia jednokanałowego sygnału FG:} wykorzystany sygnał zwrotny ze sterowników BLDC nie jest pełnym enkoderem kwadraturowym (A/B), przez co dostarcza jedynie częstotliwość impulsów bez sprzętowej detekcji kierunku obrotu. Przyjęcie kierunku na podstawie ostatniej komendy działa poprawnie w normalnej jeździe, jednak w fazie swobodnego wybiegu lub przy zewnętrznym popchnięciu pojazdu wprowadza błąd do liczników odometrii.
+  \item \textbf{Dryft odometrii w napędzie Mecanum:} ze względu na konstrukcję kół z pasywnymi rolkami ustawionymi pod kątem $45^\circ$, platforma jest szczególnie podatna na mikropoślizgi podczas jazdy bokiem, jazdy skośnej oraz gwałtownych manewrów \cite{siegwart2011amr, zeidis2019mecanum}. Sama odometria oparta na impulsach kół nie pozwala zatem na długotrwałą, bezbłędną lokalizację bez zewnętrznej korekty.
+  \item \textbf{Brak mechanizmu potwierdzeń w protokole UDP:} bezpołączeniowy charakter protokołu UDP jest optymalny dla cyklicznych ramek prędkości (gdzie utracony pakiet zostaje nadpisany kolejnym po $35\,\mathrm{ms}$), lecz w przypadku pojedynczych komend konfiguracyjnych (\texttt{PID}, \texttt{YAW}) istnieje ryzyko utraty datagramu w silnie zakłóconej sieci. W bieżącej implementacji ograniczono ten problem poprzez ciągłe raportowanie aktywnych nastaw w telemetrii JSON, co pozwala operatorowi natychmiast zweryfikować ich przyjęcie.
+\end{itemize}
+
+Zidentyfikowane ograniczenia wyznaczają naturalne kierunki dalszego rozwoju systemu. W pierwszej kolejności celowe jest doposażenie platformy w jednostkę inercyjną IMU (żyroskop i akcelerometr) oraz zastosowanie fuzji danych (np.\ filtru Kalmana), co znacząco poprawiłoby stabilizację kursu oraz dokładność estymacji orientacji niezależnie od poślizgu kół. Dalszym etapem rozbudowy może być zastąpienie sygnałów FG enkoderami kwadraturowymi obsługiwanymi przez sprzętowe liczniki PCNT mikrokontrolera ESP32-S3, a także integracja z ekosystemem ROS~2 (np.\ poprzez micro-ROS) i skanerem LiDAR w celu realizacji autonomicznej nawigacji oraz omijania przeszkód.

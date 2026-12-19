@@ -31,7 +31,7 @@
 
 % --- DANE PRACY ---
 \title{Projekt algorytmów sterowania ruchem oraz aplikacji użytkownika dla wielokierunkowego pojazdu typu AGV}
-\author{Imię i Nazwisko}
+\author{Dawid Piecuch}
 \date{2026}
 
 \begin{document}
@@ -39,8 +39,9 @@
 % Strona tytułowa
 \include{strona_tytulowa}
 
-% Oświadczenie (jeśli masz osobny plik, odkomentuj poniższą linię)
-% \include{oswiadczenie}
+% Oświadczenie autora i streszczenie
+\include{oswiadczenie}
+\include{streszczenie}
 
 % Spis treści
 \tableofcontents
@@ -55,27 +56,19 @@
 \include{rozdzial3_wymagania}
 \include{rozdzial4_teoria}
 \include{rozdzial5_implementacja}
-
-
-
-
-
-\chapter{Weryfikacja eksperymentalna i testy algorytmów}
-\section{Metodologia testów i stanowisko pomiarowe}
-\section{Strojenie nastaw regulatorów PID i analiza stabilności prędkości}
-\section{Weryfikacja dokładności odwzorowania wektorów ruchu}
-\section{Testy wydajnościowe i pomiary opóźnień transmisji bezprzewodowej}
-\section{Ocena stopnia realizacji postawionych wymagań}
-
-\chapter{Podsumowanie i wnioski}
-\section{Podsumowanie osiągniętych rezultatów i wkład własny}
-\section{Opis napotkanych trudności i sposobów ich rozwiązania}
-\section{Krytyczna refleksja nad przyjętymi metodami}
+\include{rozdzial6_testy}
+\include{rozdzial7_podsumowanie}
 
 % ==============================================================================
 % BIBLIOGRAFIA
 % ==============================================================================
 \cleardoublepage
 \printbibliography[title={Bibliografia}]
+
+% ==============================================================================
+% ZAŁĄCZNIKI
+% ==============================================================================
+\cleardoublepage
+\include{zalaczniki}
 
 \end{document}

@@ -8,7 +8,7 @@ W warstwie sterowania wyznaczane są wartości zadane dla czterech niezależnych
 
 \subsection{Równania wyznaczania i skalowania komend napędowych}
 
-Surowe wartości komend dla poszczególnych kanałów wyznaczane są z zależności:
+Surowe wartości komend dla poszczególnych kanałów wyznaczane są z zależności kinematyki odwrotnej platformy czterokołowej z kołami Mecanum \cite{taheri2015mecanum, siegwart2011amr}:
 \begin{align}
   c_{\mathrm{LP}} &= u_y + u_x + u_z, \label{eq:cmd_lp} \\
   c_{\mathrm{PP}} &= u_y - u_x - u_z, \label{eq:cmd_pp} \\
@@ -88,7 +88,7 @@ Człon wyprzedzający szacuje wypełnienie bazowe z liniowego przybliżenia char
   \label{eq:feedforward}
 \end{equation}
 
-Uchyb prędkości $e_i[k] = v_{\mathrm{zad},i}[k] - \hat{v}_i[k]$ steruje regulatorem $\mathrm{PID}$ z członem różniczkującym liczonym po sygnale mierzonym oraz warunkowym \emph{anti-windup} (\emph{clamping} całki w zakresie $[-60, 60]$):
+Uchyb prędkości $e_i[k] = v_{\mathrm{zad},i}[k] - \hat{v}_i[k]$ steruje regulatorem $\mathrm{PID}$ z członem różniczkującym liczonym po sygnale mierzonym oraz warunkowym \emph{anti-windup} (\emph{clamping} całki w zakresie $[-60, 60]$) \cite{astrom2006pid, brzozka2004regulatory}:
 \begin{align}
   P_i[k] &= K_p \, e_i[k], \label{eq:pid_p} \\
   D_i[k] &= \operatorname{clip}\!\left(-K_d\,\frac{\hat{v}_i[k] - \hat{v}_i[k-1]}{\Delta t},\, -30,\, 30\right), \label{eq:pid_d} \\
@@ -148,7 +148,7 @@ Algorytm regulacji w pojedynczym cyklu ($25\,\mathrm{ms}$) przebiega w następuj
 
 \section{Projekt autorskiego protokołu komunikacji bezprzewodowej}
 
-Komunikacja pomiędzy aplikacją komputerową operatora a jednostką sterującą na mikrokontrolerze ESP32-S3 odbywa się bezprzewodowo z użyciem protokołu $\mathrm{UDP}$ nad $\mathrm{IP}$, co zapewnia niski narzut protokołowy i brak retransmisji opóźniających cykliczne ramki sterujące.
+Komunikacja pomiędzy aplikacją komputerową operatora a jednostką sterującą na mikrokontrolerze ESP32-S3 odbywa się bezprzewodowo z użyciem protokołu $\mathrm{UDP}$ nad $\mathrm{IP}$ \cite{postel1980udp}, co zapewnia niski narzut protokołowy i brak retransmisji opóźniających cykliczne ramki sterujące.
 
 \subsection{Struktura kanałów, ramek sterujących i telemetrii}
 
@@ -164,7 +164,7 @@ Komunikaty sterujące przesyłane są w postaci krótkich ciągów tekstowych $\
   \item \textbf{Komendy konfiguracyjne i serwisowe:} ramki $\texttt{PID,kp,ki,kd}$ (aktualizacja nastaw regulatora prędkości kół), $\texttt{YAW,0/1}$ (załączenie lub wyłączenie stabilizacji kursu) oraz $\texttt{RESET}$ (wyzerowanie stanów roboczych i odometrii).
 \end{itemize}
 
-Pakiety telemetryczne nadawane na port $\mathrm{UDP}$ 4211 kodowane są w formacie $\mathrm{JSON}$ i zawierają dane odometryczne (pozycję oraz orientację), liczniki impulsów $\mathrm{FG}$, aktywne nastawy $\mathrm{PID}$ oraz stan \emph{Yaw PID}.
+Pakiety telemetryczne nadawane na port $\mathrm{UDP}$ 4211 kodowane są w formacie $\mathrm{JSON}$ \cite{bray2017json} i zawierają dane odometryczne (pozycję oraz orientację), liczniki impulsów $\mathrm{FG}$, aktywne nastawy $\mathrm{PID}$ oraz stan \emph{Yaw PID}.
 
 \subsection{Mechanizm nadzoru połączenia (\emph{watchdog})}
 
@@ -178,7 +178,7 @@ Ze względu na bezpołączeniowy charakter $\mathrm{UDP}$ po stronie odbiorczej 
     wdbox/.style={rectangle, draw, dashed, rounded corners=2pt, minimum width=3.4cm, minimum height=0.65cm, align=center, font=\footnotesize},
     msg/.style={-{Stealth[length=2.2mm]}, thick}
   ]
-    \node[actor] (pc) {Aplikacja PC\\(\texttt{joystick\_agv.py})};
+    \node[actor] (pc) {Aplikacja PC\\(\texttt{agv\_joystick.py})};
     \node[actor, right=4.4cm of pc] (esp) {Sterownik AGV\\(ESP32-S3)};
 
     \draw[msg] ([yshift=-0.65cm]pc.south) -- node[above, font=\footnotesize] {UDP :4210 (\texttt{lp,lt,pp,pt}, \texttt{PID}, \texttt{YAW}, \texttt{RESET})} ([yshift=-0.65cm]esp.south);
@@ -199,9 +199,9 @@ Algorytm obsługi komunikacji i nadzoru połączenia przebiega w czterech krokac
   \item \textbf{Nadawanie i odbiór telemetrii:} ESP32-S3 wysyła pakiety $\mathrm{JSON}$ na port $\mathrm{UDP}$ 4211, a wątek odbiorczy aplikacji $\mathrm{PC}$ aktualizuje stan połączenia, adres $\mathrm{IP}$ oraz dane telemetryczne.
 \end{enumerate}
 
-\section{Architektura oprogramowania mikrokontrolera ESP32 i aplikacji PC}
+\section{Architektura oprogramowania mikrokontrolera ESP32-S3 i aplikacji PC}
 
-System zaprojektowano w architekturze rozproszonej, rozdzielając funkcje interfejsu, kalibracji i rejestracji danych na komputerze $\mathrm{PC}$ od pętli regulacji, pomiaru i nadzoru wykonawczego na mikrokontrolerze ESP32-S3.
+System zaprojektowano w architekturze rozproszonej \cite{grega2004sterowanie}, rozdzielając funkcje interfejsu, kalibracji i rejestracji danych na komputerze $\mathrm{PC}$ od pętli regulacji, pomiaru i nadzoru wykonawczego na mikrokontrolerze ESP32-S3.
 
 \subsection{Podział funkcji pomiędzy warstwę PC i warstwę ESP32-S3}
 
@@ -209,7 +209,7 @@ Warstwa aplikacji komputerowej $\mathrm{PC}$ realizuje:
 \begin{itemize}
   \item obsługę wejść sterujących (wirtualne joysticki, klawiatura, szybkie zatrzymanie),
   \item wyznaczanie komend z uwzględnieniem limitu mocy, balansu kół oraz mapowania kanałów,
-  \item zarządzanie parametrami $\mathrm{PID}$ i \emph{Yaw PID}, zapis kalibracji do pliku oraz logowanie przebiegów,
+  \item zarządzanie parametrami $\mathrm{PID}$ i \emph{Yaw PID}, zapis kalibracji do pliku \texttt{wheel\_trim.json} oraz logowanie przebiegów do plików $\mathrm{CSV}$,
   \item asynchroniczny odbiór telemetrii $\mathrm{UDP}$ w wątku roboczym.
 \end{itemize}
 
@@ -230,7 +230,7 @@ Warstwa oprogramowania mikrokontrolera ESP32-S3 realizuje:
   ]
     \node[box] (ui) {Interfejs i wejścia\\(joystick, klawiatura, PID)};
     \node[box, right=of ui] (cmdp) {Przetwarzanie komend\\(limit, TRIM, mapowanie)};
-    \node[box, below=of ui] (log) {Kalibracja i logowanie\\(plik konfiguracyjny, CSV)};
+    \node[box, below=of ui] (log) {Kalibracja i logowanie\\(\texttt{wheel\_trim.json}, CSV)};
     \node[box, right=of log] (netpc) {Komunikacja UDP PC\\(nadajnik :4210, wątek :4211)};
 
     \node[box, right=2.2cm of cmdp] (netesp) {Odbiór UDP :4210\\+ Watchdog ($500\,\mathrm{ms}$)};

@@ -1,131 +1,148 @@
 \chapter{Implementacja oprogramowania i algorytmów sterowania}
 
-W niniejszym rozdziale przedstawiono realizację programową opracowanego systemu sterowania platformą jezdną z kołami Mecanum. Omówiono kolejno oprogramowanie niskopoziomowe uruchamiane na mikrokontrolerze ESP32-S3, implementację modułu komunikacji bezprzewodowej $\mathrm{UDP}$ oraz budowę aplikacji komputerowej operatora (\texttt{joystick\_agv.py}). W opisie skupiono się na aspektach wdrożeniowych i architekturze kodu, odwołując się do modeli matematycznych i założeń projektowych przedstawionych w rozdziale~4.
+W niniejszym rozdziale przedstawiono realizację programową opracowanego systemu sterowania platformą jezdną z kołami Mecanum. Omówiono kolejno oprogramowanie niskopoziomowe uruchamiane na mikrokontrolerze ESP32-S3, implementację modułu komunikacji bezprzewodowej UDP oraz budowę aplikacji komputerowej operatora (\texttt{agv\_joystick.py}). W opisie skupiono się na rozwiązaniach wdrożeniowych i architekturze oprogramowania, odwołując się do modeli matematycznych i założeń projektowych przedstawionych w rozdziale~4.
 
-\section{Oprogramowanie niskopoziomowe ESP32}
+\section{Oprogramowanie niskopoziomowe ESP32-S3}
 
-Oprogramowanie wbudowane dla mikrokontrolera ESP32-S3 zrealizowano w środowisku  PlatformIO , język C++. Główna pętla wykonawcza realizuje deterministyczny cykl regulacji o okresie $T_s = 25\,\mathrm{ms}$ ($40\,\mathrm{Hz}$), koordynując odczyt impulsów z napędów, aktualizację odometrii, obliczenia regulatorów prędkości i kursu, sterowanie stopniami mocy oraz obsługę komunikacji sieciowej i mechanizmu \emph{watchdog}.
+Oprogramowanie wbudowane dla płytki ESP32-S3-DevKitC-1 zrealizowano w środowisku PlatformIO \cite{platformio_docs} w języku C++ (framework Arduino-ESP32 \cite{espressif_arduino_esp32}, konfiguracja w pliku \texttt{platformio.ini}), z obsługą $8\,\mathrm{MB}$ pamięci Flash, zewnętrznej pamięci PSRAM oraz natywnego interfejsu USB CDC do diagnostyki szeregowej ($115200\,\mathrm{b/s}$). Główna pętla wykonawcza realizuje deterministyczny cykl regulacji o okresie $T_s = 25\,\mathrm{ms}$ ($40\,\mathrm{Hz}$), koordynując odczyt impulsów z napędów, aktualizację odometrii, obliczenia regulatorów prędkości i kursu, sterowanie stopniami mocy oraz obsługę komunikacji sieciowej i mechanizmu \emph{watchdog}. Uzupełniająco na port szeregowy wyprowadzane są okresowe komunikaty diagnostyczne, ułatwiające weryfikację pracy napędów podczas uruchamiania stanowiska.
 
 \subsection{Obsługa sygnałów z enkoderów i generacja sygnałów PWM}
 
-Pomiar prędkości obrotowej poszczególnych napędów realizowany jest na podstawie sygnałów impulsowych $\mathrm{FG}$ (\emph{Frequency Generator}) wyprowadzonych ze sterowników silników. Zliczanie impulsów odbywa się [UZUPEŁNIĆ: np.\ z wykorzystaniem przerwań zewnętrznych GPIO / sprzętowych liczników PCNT mikrokontrolera ESP32-S3], co pozwala na bezstratną rejestrację zboczy niezależnie od bieżącego obciążenia pętli głównej.
+Pomiar prędkości obrotowej każdego z czterech silników BLDC oparto na impulsowym sygnale zwrotnym FG (\emph{Frequency Generator}) doprowadzonym do wejść skonfigurowanych z wewnętrznym rezystorem podciągającym. Zliczanie impulsów realizowane jest za pomocą przerwań zewnętrznych GPIO wyzwalanych zboczem narastającym, z krótkimi procedurami obsługi umieszczonymi w pamięci IRAM. Zapewnia to bezstratną rejestrację zboczy niezależnie od bieżącego obciążenia pętli głównej.
 
-W każdym cyklu regulacji ($25\,\mathrm{ms}$) odczytywany jest przyrost liczby impulsów $\Delta p_i$ dla każdego z czterech kół ($\mathrm{LP}$, $\mathrm{LT}$, $\mathrm{PP}$, $\mathrm{PT}$), a liczniki przyrostowe są zerowane lub porównywane z poprzednim stanem w sekcji krytycznej, co zapobiega błędom odczytu przy jednoczesnym wystąpieniu przerwania. Na tej podstawie wyznaczana jest surowa częstotliwość impulsów na sekundę (\emph{TPS}), wygładzana następnie filtrem wykładniczym (\emph{EMA}) o współczynniku $\alpha = 0{,}45$. Jednocześnie całkowita liczba impulsów (ze znakiem zgodnym z kierunkiem obrotu) służy do aktualizacji estymat odometrycznych pojazdu.
+W każdym cyklu regulacji ($25\,\mathrm{ms}$) aktualne stany liczników dla czterech kół ($\mathrm{LP}$, $\mathrm{LT}$, $\mathrm{PP}$, $\mathrm{PT}$) kopiowane są w sekcji krytycznej z zablokowanymi przerwaniami, co eliminuje błędy spójności odczytu. Na podstawie przyrostu impulsów $\Delta p_i$ wyznaczana jest surowa częstotliwość impulsów na sekundę (\emph{TPS}), wygładzana następnie filtrem wykładniczym (\emph{EMA}) o współczynniku $\alpha = 0{,}45$. Równolegle przyrosty liczników ze znakiem zgodnym z kierunkiem obrotu zasilają estymację odometrii metodą punktu środkowego.
 
-Generacja sygnałów sterujących dla stopni mocy realizowana jest przez układy peryferyjne $\mathrm{PWM}$ mikrokontrolera ESP32-S3 z częstotliwością nośną $20\,\mathrm{kHz}$ (powyżej progu słyszalności) oraz rozdzielczością $8$-bitową (zakres wypełnienia $0\text{--}255$), w połączeniu z dyskretnymi wyjściami kierunku obrotu ($\mathrm{DIR}$). W warstwie sterowania wyjściami zaimplementowano ponadto:
+Generacja sygnałów sterujących dla stopni mocy realizowana jest przez układy peryferyjne LEDC mikrokontrolera ESP32-S3 \cite{espressif_esp32s3_trm} przy częstotliwości nośnej $20\,\mathrm{kHz}$ (powyżej progu słyszalności) i rozdzielczości $8$-bitowej (zakres $0\text{--}255$), z przydzieleniem osobnego kanału dla każdego silnika oraz dyskretną linią kierunku obrotu (DIR). W warstwie wykonawczej uwzględniono następujące rozwiązania dopasowujące i ochronne:
 \begin{itemize}
-  \item strefę martwą komendy wejściowej, poniżej której wypełnienie $\mathrm{PWM}$ jest zerowane w celu uniknięcia przegrzewania napędów przy postoju,
-  \item zabezpieczenie zmiany kierunku obrotu w postaci przerwy martwej o czasie trwania $60\,\mathrm{ms}$, podczas której wyjście $\mathrm{PWM}$ jest wygaszane przed przełączeniem stanu linii kierunku, co ogranicza udary prądowe i obciążenia mechaniczne przekładni.
+  \item \textbf{Odwrócona logika sygnału PWM i kierunków:} ze względu na charakterystykę wejść sterowników BLDC zastosowano inwersję wypełnienia (poziom $3{,}3\,\mathrm{V}$ oznacza zatrzymanie napędu, a $0\,\mathrm{V}$ prędkość maksymalną) oraz wstępne ustawienie stanu wysokiego przy starcie, co zapobiega szarpnięciu kół podczas inicjalizacji. Dla lewych napędów ($\mathrm{LP}$, $\mathrm{LT}$) wprowadzono programową inwersję linii kierunku wynikającą z symetrycznego montażu silników.
+  \item \textbf{Strefa martwa komendy:} komendy wejściowe o wartości bezwzględnej mniejszej od $8$ traktowane są jako zatrzymanie, z wygaszeniem sygnału PWM oraz wyzerowaniem całki regulatora w celu uniknięcia drgań i przegrzewania napędów na postoju.
+  \item \textbf{Bezpieczny nawrót kierunku:} zmiana znaku kierunku podczas ruchu poprzedzona jest przerwą martwą o czasie trwania $60\,\mathrm{ms}$ przy wygaszonym sygnale PWM, co ogranicza udary prądowe oraz obciążenia mechaniczne przekładni.
 \end{itemize}
 
-Przypisanie wyprowadzeń mikrokontrolera ESP32-S3 do poszczególnych kanałów napędowych zestawiono w tabeli~\ref{tab:piny-esp32}.
+Przypisanie wyprowadzeń mikrokontrolera ESP32-S3 oraz kanałów LEDC do poszczególnych napędów zestawiono w tabeli~\ref{tab:piny-esp32}.
 
 \begin{table}[htbp]
   \centering
-  \caption{Przypisanie wyprowadzeń GPIO mikrokontrolera ESP32-S3 dla poszczególnych napędów.}
+  \caption{Przypisanie wyprowadzeń GPIO oraz kanałów LEDC mikrokontrolera ESP32-S3 dla poszczególnych napędów.}
   \label{tab:piny-esp32}
-  \begin{tabular}{|l|c|c|c|}
+  \begin{tabular}{|l|c|c|c|c|}
     \hline
-    \textbf{Kanał napędowy} & \textbf{Pin PWM} & \textbf{Pin kierunku (DIR)} & \textbf{Pin sygnału FG} \\
+    \textbf{Kanał napędowy} & \textbf{Pin PWM} & \textbf{Kanał LEDC} & \textbf{Pin DIR} & \textbf{Pin FG} \\
     \hline
-    Lewy przedni ($\mathrm{LP}$)  & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} \\
+    Lewy przedni ($\mathrm{LP}$)  & \texttt{GPIO47} & \texttt{0} & \texttt{GPIO21} (inwersja) & \texttt{GPIO48} \\
     \hline
-    Lewy tylny ($\mathrm{LT}$)    & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} \\
+    Lewy tylny ($\mathrm{LT}$)    & \texttt{GPIO41} & \texttt{2} & \texttt{GPIO40} (inwersja) & \texttt{GPIO42} \\
     \hline
-    Prawy przedni ($\mathrm{PP}$) & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} \\
+    Prawy przedni ($\mathrm{PP}$) & \texttt{GPIO10} & \texttt{4} & \texttt{GPIO9}  & \texttt{GPIO11} \\
     \hline
-    Prawy tylny ($\mathrm{PT}$)   & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} & \texttt{GPIO [XX]} \\
+    Prawy tylny ($\mathrm{PT}$)   & \texttt{GPIO16} & \texttt{6} & \texttt{GPIO15} & \texttt{GPIO17} \\
     \hline
   \end{tabular}
 \end{table}
 
+Na płytce ESP32-S3-DevKitC-1 wyprowadzenie \texttt{GPIO48} jest współdzielone z wbudowaną diodą RGB, natomiast linie \texttt{GPIO40}, \texttt{GPIO41} i \texttt{GPIO42} pełnią domyślnie funkcję interfejsu JTAG. W zrealizowanym prototypie pracują one poprawnie jako standardowe piny GPIO, jednak w docelowej rewizji elektroniki warto przenieść te sygnały na wyprowadzenia ogólnego przeznaczenia.
+
+% [ZDJĘCIE DO DODANIA — Rozdział 5, sekcja 5.1]
+% Co sfotografować: zbliżenie na moduł sterujący (płytka ESP32-S3-DevKitC-1 oraz podłączone
+% sterowniki silników BLDC i wiązki sygnałów PWM/DIR/FG na pokładzie robota).
+% Nazwa pliku: rysunki/elektronika_esp32.jpg (po dodaniu pliku odkomentuj poniższy blok).
+% \begin{figure}[htbp]
+%   \centering
+%   \includegraphics[width=0.80\linewidth]{rysunki/elektronika_esp32.jpg}
+%   \caption{Widok układu sterowania na pokładzie platformy z mikrokontrolerem ESP32-S3-DevKitC-1 oraz sterownikami silników BLDC (fot.\ własna).}
+%   \label{fig:elektronika-esp32}
+% \end{figure}
+
 \subsection{Realizacja numeryczna algorytmu kinematyki w czasie rzeczywistym}
 
-Przetwarzanie wektorów ruchu na komendy dla poszczególnych napędów rozdzielono funkcjonalnie pomiędzy warstwę wyznaczania wartości zadanych a warstwę wykonawczą czasu rzeczywistego. Komendy docelowe dla czterech kół obliczane są z zależności kinematyki odwrotnej opisanych w podrozdziale~4.1, z normalizacją składowych przy jednoczesnym ruchu w kilku osiach, skalowaniem przez limit mocy $p_{\mathrm{lim}} \in [10\%, 100\%]$ oraz mnożeniem przez współczynniki balansu kół (\emph{trim}) $t_i \in [0{,}50; 1{,}20]$.
+Przetwarzanie wektorów ruchu na komendy dla poszczególnych napędów rozdzielono funkcjonalnie pomiędzy warstwę wyznaczania wartości zadanych w aplikacji PC a warstwę wykonawczą czasu rzeczywistego na mikrokontrolerze. Komendy docelowe dla czterech kół obliczane są z zależności kinematyki odwrotnej opisanych w podrozdziale~4.1, z normalizacją składowych przy jednoczesnym ruchu w kilku osiach, skalowaniem przez limit mocy $p_{\mathrm{lim}} \in [10\%, 100\%]$ oraz mnożeniem przez współczynniki balansu kół (\emph{trim}) $t_i \in [0{,}50; 1{,}20]$.
 
 W implementacji uwzględniono dwa tryby pracy toru komend:
 \begin{itemize}
   \item \textbf{Tryb roboczy:} wyznaczone wartości są zaokrąglane i ograniczane do przedziału $[-255, 255]$, a następnie poddawane kształtowaniu -- przy zadaniu zatrzymania komendy zerowane są natychmiastowo, natomiast podczas rozpędzania i zmiany prędkości ograniczany jest maksymalny przyrost komendy w pojedynczym kroku, co poprawia płynność ruszania.
-  \item \textbf{Tryb diagnostyczny (\texttt{RAW}):} pozwala na bezpośrednie wysterowanie pojedynczego koła, wybranej strony platformy lub uruchomienie sekwencji testowej z pominięciem mieszania kinematycznego i mapowania kanałów, co umożliwia niezależną weryfikację kierunków obrotów oraz sprawności toru pomiarowego $\mathrm{FG}$.
+  \item \textbf{Tryb diagnostyczny (\texttt{RAW}):} pozwala na bezpośrednie wysterowanie pojedynczego koła, wybranej pary kół w ruchu bocznym lub uruchomienie sekwencji testowej z pominięciem mieszania kinematycznego i mapowania kanałów, co umożliwia niezależną weryfikację kierunków obrotów oraz sprawności toru pomiarowego FG.
 \end{itemize}
 
 Po stronie mikrokontrolera odebrane komendy całkowite $[s_{\mathrm{LP}}, s_{\mathrm{LT}}, s_{\mathrm{PP}}, s_{\mathrm{PT}}]$ zapisywane są jako aktualne wartości zadane dla warstwy regulacji, gdzie przed przekazaniem do regulatorów prędkości mogą zostać zmodyfikowane przez korektę stabilizacji kursu (\emph{Yaw PID}).
 
 \subsection{Implementacja niezależnych regulatorów PID prędkości kół}
 
-Dla każdego z czterech kół zaimplementowano niezależną strukturę danych przechowującą stan regulatora: przefiltrowaną prędkość $\hat{v}_i$, poprzednią próbkę prędkości, skumulowaną całkę $I_i$, aktualny stan kierunku oraz licznik czasu przerwy martwej przy nawrocie. Funkcja aktualizująca wywoływana jest cyklicznie co $25\,\mathrm{ms}$ na podstawie zegara systemowego mikrokontrolera (wyznaczając rzeczywisty krok czasowy $\Delta t$).
+Dla każdego z czterech kół zaimplementowano niezależną strukturę danych przechowującą stan regulatora: przefiltrowaną prędkość $\hat{v}_i$, poprzednią próbkę prędkości, skumulowaną całkę $I_i$, aktualny kierunek oraz czas przerwy martwej przy nawrocie. Procedura regulacji wywoływana jest cyklicznie co $25\,\mathrm{ms}$ na podstawie zegara systemowego mikrokontrolera, z wyznaczeniem rzeczywistego kroku czasowego $\Delta t$.
 
 Przebieg obliczeń w pojedynczym cyklu dla każdego koła obejmuje:
 \begin{enumerate}
   \item wyznaczenie wartości zadanej prędkości $v_{\mathrm{zad},i}$ w jednostkach \emph{TPS} z komendy efektywnej $s_{\mathrm{ef},i}$ (dla prędkości maksymalnej odniesienia $v_{\max} = 660\,\mathrm{imp./s}$),
   \item obliczenie składowej wyprzedzającej (\emph{feedforward}) $u_{\mathrm{ff},i}$ na podstawie liniowego modelu napędu ($u_0 = 12$, $k_{\mathrm{ff}} = 2{,}73\,\mathrm{imp./(s\cdot PWM)}$, $\mathrm{PWM}_{\min} = 20$),
-  \item obliczenie uchybu prędkości $e_i = v_{\mathrm{zad},i} - \hat{v}_i$ oraz składowych $P_i$, $I_i$ i $D_i$, przy czym człon różniczkujący wyznaczany jest z przyrostu prędkości mierzonej $\hat{v}_i$ (ograniczany do $[-30, 30]$), aby wyeliminować skoki sterowania przy gwałtownych zmianach komendy zadanej,
-  \item zastosowanie warunkowego mechanizmu \emph{anti-windup} (\emph{clamping}), ograniczającego człon całkujący do zakresu $[-60, 60]$ oraz wstrzymującego całkowanie, gdy wyjście znajduje się w nasyceniu i znak uchybu pogłębiałby nasycenie,
-  \item zsumowanie wyprzedzenia z ograniczoną poprawką $\mathrm{PID}$ ($\in [-80, 80]$) i nasycenie końcowego sygnału $\mathrm{PWM}$ w przedziale $[\mathrm{PWM}_{\min}, 255]$.
+  \item obliczenie uchybu prędkości $e_i = v_{\mathrm{zad},i} - \hat{v}_i$ oraz składowych $P_i$, $I_i$ i $D_i$, przy czym człon różniczkujący liczony jest po prędkości mierzonej $\hat{v}_i$ i ograniczany do $[-30, 30]$, aby wyeliminować skoki sterowania przy gwałtownych zmianach komendy zadanej,
+  \item zastosowanie warunkowego mechanizmu \emph{anti-windup} (\emph{clamping}), ograniczającego całkę do $[-60, 60]$ oraz wstrzymującego całkowanie, gdy wyjście znajduje się w nasyceniu i znak uchybu pogłębiałby nasycenie,
+  \item zsumowanie wyprzedzenia z ograniczoną poprawką PID ($\in [-80, 80]$) i nasycenie końcowego sygnału PWM w przedziale $[\mathrm{PWM}_{\min}, 255]$.
 \end{enumerate}
 
-Nadrzędnie wobec czterech pętli prędkości realizowana jest programowa pętla stabilizacji kursu (\emph{Yaw PID}). Aktywuje się ona wyłącznie przy włączonej fladze \emph{Yaw PID}, aktywnych co najmniej dwóch kołach, braku trwającego nawrotu oraz braku zadanego obrotu ($|s_{\mathrm{rot}}| \le 8$). W chwili spełnienia tych warunków zapamiętywany jest kąt odniesienia $\theta_{\mathrm{zad}}$ z odometrii, a regulator wyznacza poprawkę różnicową $u_\theta \in [-25, 25]$ (z całką ograniczoną do $[-15, 15]$ i \emph{anti-windup}). Korekta przykładana jest różnicowo wyłącznie do aktywnych kół lewych i prawych z zachowaniem ich znaku, bez wzbudzania kół pozostających w strefie martwej. Zakończenie jazdy lub zadanie obrotu powoduje wyzerowanie stanu całkującego regulatora kursu.
+Nadrzędnie wobec czterech pętli prędkości (domyślne nastawy: $K_p = 0{,}18$, $K_i = 0{,}90$, $K_d = 0{,}012$) działa programowa pętla stabilizacji kursu (\emph{Yaw PID}, domyślne nastawy: $K_{p,\theta} = 90$, $K_{i,\theta} = 15$, $K_{d,\theta} = 8$). Aktywuje się ona wyłącznie przy włączonej funkcji \emph{Yaw PID}, aktywnych co najmniej dwóch kołach, braku trwającego nawrotu oraz braku zadanego obrotu ($|s_{\mathrm{rot}}| \le 8$). W chwili spełnienia tych warunków zapamiętywany jest kąt odniesienia $\theta_{\mathrm{zad}}$ z odometrii, a regulator wyznacza poprawkę różnicową $u_\theta \in [-25, 25]$ (z całką ograniczoną do $[-15, 15]$ i \emph{anti-windup}) przykładaną wyłącznie do aktywnych kół lewych i prawych. Zakończenie jazdy lub zadanie obrotu powoduje wyzerowanie stanu całkującego regulatora kursu.
 
-\section{Implementacja modułu komunikacji bezprzewodowej na ESP32}
+\section{Implementacja modułu komunikacji bezprzewodowej na ESP32-S3}
 
-Komunikacja bezprzewodowa oparta została na wbudowanym interfejsie Wi-Fi mikrokontrolera ESP32-S3 pracującym w trybie [UZUPEŁNIĆ: np.\ stacji (STA) w lokalnej sieci Wi-Fi / punktu dostępowego (SoftAP)] oraz gniazdach $\mathrm{UDP}$ zaimplementowanych z użyciem biblioteki [UZUPEŁNIĆ: np.\ \texttt{WiFi.h} i \texttt{WiFiUDP.h}].
+Komunikacja bezprzewodowa oparta została na wbudowanym interfejsie Wi-Fi mikrokontrolera ESP32-S3 pracującym w trybie stacji (STA) w lokalnej sieci bezprzewodowej \cite{ieee80211_2020}. W celu ograniczenia wahań opóźnień transmisji (\emph{jitter}) wyłączono tryb oszczędzania energii modułu radiowego, a obsługę sieci i gniazd UDP zrealizowano z użyciem standardowych bibliotek \texttt{WiFi.h} oraz \texttt{WiFiUdp.h} \cite{espressif_arduino_esp32}. Dane uwierzytelniające sieci Wi-Fi wyodrębniono do lokalnego pliku nagłówkowego \texttt{secrets.h}, wykluczonego z systemu kontroli wersji.
 
 Obsługa protokołu komunikacyjnego realizuje dwa niezależne kierunki transmisji:
 \begin{itemize}
-  \item \textbf{Odbiór ramek sterujących i konfiguracyjnych (port $\mathrm{UDP}$ 4210):} w każdym obiegu pętli sprawdzana jest obecność nowego datagramu. Odebrany bufor tekstowy $\mathrm{ASCII}$ jest parsowany pod kątem prefiksu komendy:
+  \item \textbf{Odbiór ramek sterujących i konfiguracyjnych (port UDP~4210):} w każdym obiegu pętli głównej odczytywane są wszystkie oczekujące datagramy, a tekstowy bufor ASCII parsowany jest pod kątem typu komendy:
   \begin{itemize}
-    \item ramka postaci \texttt{PID,kp,ki,kd} aktualizuje w locie nastawy regulatorów prędkości wszystkich kół,
-    \item ramka \texttt{YAW,0} lub \texttt{YAW,1} przełącza stan zewnętrznej pętli stabilizacji kursu,
-    \item ramka \texttt{RESET} zeruje liczniki impulsów, zmienne odometrii oraz stany wewnętrzne regulatorów,
-    \item ramka czteroliczbowa \texttt{lp,lt,pp,pt} zapisuje nowe komendy docelowe dla napędów.
+    \item ramka \texttt{PID,kp,ki,kd} wykonywana jest natychmiast i aktualizuje w locie nastawy regulatorów prędkości wszystkich kół po weryfikacji dopuszczalnych zakresów ($K_p \in [0; 5]$, $K_i \in [0; 20]$, $K_d \in [0; 1]$), zerując przy tym skumulowane stany całkujące i różniczkujące,
+    \item ramka \texttt{YAW,0} lub \texttt{YAW,1} natychmiast przełącza stan zewnętrznej pętli stabilizacji kursu oraz resetuje jej stan całkujący,
+    \item ramka \texttt{RESET} natychmiast zeruje liczniki impulsów, zmienne odometrii oraz stany wewnętrzne regulatorów i zatrzymuje napędy,
+    \item w przypadku ramek czteroliczbowych \texttt{lp,lt,pp,pt} spośród wszystkich pakietów oczekujących w buforze aplikowana jest wyłącznie najnowsza ramka, co zapobiega realizacji opóźnionych poleceń sterujących.
   \end{itemize}
-  Każda poprawnie odebrana ramka sterująca aktualizuje znacznik czasowy ostatniego pakietu oraz zapamiętuje adres $\mathrm{IP}$ nadawcy (co pozwala na automatyczne powiązanie kanału zwrotnego z komputerem operatora).
-  \item \textbf{Nadawanie telemetrii (port $\mathrm{UDP}$ 4211):} cyklicznie (co [UZUPEŁNIĆ: np.\ $50\,\mathrm{ms}$ / $100\,\mathrm{ms}$]) mikrokontroler formatuje bieżący stan układu w postaci lekkiego obiektu $\mathrm{JSON}$ zawierającego współrzędne i kąt z odometrii, liczniki impulsów $\mathrm{FG}$, aktywne nastawy $\mathrm{PID}$ oraz status \emph{Yaw PID}, a następnie wysyła go jako datagram $\mathrm{UDP}$ do aplikacji $\mathrm{PC}$ (lub rozgłoszeniowo przed nawiązaniem sesji).
+  Każda poprawnie odebrana ramka napędowa odświeża znacznik czasu ostatniego polecenia, a adres IP nadawcy zapamiętywany jest w celu automatycznego powiązania kanału zwrotnego z komputerem operatora.
+  \item \textbf{Nadawanie telemetrii (port UDP~4211):} cyklicznie co $100\,\mathrm{ms}$ ($10\,\mathrm{Hz}$) mikrokontroler formatuje bieżący stan układu w postaci lekkiego obiektu JSON zawierającego współrzędne i orientację z odometrii, liczniki impulsów FG, aktywne nastawy PID oraz status \emph{Yaw PID}, a następnie wysyła go jako datagram UDP do aplikacji PC (lub rozgłoszeniowo przed nawiązaniem sesji).
 \end{itemize}
 
-Kluczowym elementem bezpieczeństwa w module komunikacji jest programowy \emph{watchdog}. W każdej iteracji pętli głównej porównywany jest bieżący czas systemowy ze znacznikiem ostatniej poprawnej ramki sterującej. Jeżeli różnica przekroczy $500\,\mathrm{ms}$, komendy zadane dla wszystkich czterech kół są natychmiast zerowane, wyjścia $\mathrm{PWM}$ zostają wygaszone, a całki regulatorów wyzerowane, co zatrzymuje pojazd w przypadku zerwania połączenia Wi-Fi lub zawieszenia aplikacji sterującej.
+Kluczowym elementem bezpieczeństwa w module komunikacji jest programowy \emph{watchdog}. W każdej iteracji pętli głównej bieżący czas systemowy porównywany jest ze znacznikiem ostatniej poprawnej ramki sterującej. Jeżeli przy aktywnych napędach różnica przekroczy $500\,\mathrm{ms}$, komendy dla wszystkich czterech kół zostają natychmiast wyzerowane, wyjścia PWM wygaszone, a całki regulatorów i stan \emph{Yaw PID} wyzerowane, co zatrzymuje pojazd w przypadku zerwania połączenia Wi-Fi lub zawieszenia aplikacji sterującej.
 
 \section{Aplikacja komputerowa użytkownika}
 
-Aplikacja operatora (\texttt{joystick\_agv.py}) została napisana w języku Python~3 z wykorzystaniem biblioteki graficznej [UZUPEŁNIĆ: np.\ \texttt{Tkinter} / \texttt{CustomTkinter} / \texttt{PyQt5}] oraz standardowych modułów \texttt{socket}, \texttt{threading}, \texttt{json} i \texttt{csv}. Jej zadaniem jest umożliwienie intuicyjnego sterowania wielokierunkowego, strojenia parametrów regulacji w czasie rzeczywistym, kalibracji napędów oraz rejestracji danych pomiarowych.
+Aplikacja operatora (\texttt{agv\_joystick.py}) została napisana w języku Python~3 wyłącznie w oparciu o bibliotekę standardową: interfejs graficzny zrealizowano za pomocą pakietu Tkinter \cite{python_tkinter_docs}, a obsługę gniazd sieciowych, wielowątkowości oraz formatu JSON przy użyciu wbudowanych modułów języka. Brak zależności zewnętrznych ułatwia uruchomienie oprogramowania na dowolnym stanowisku komputerowym. Dodatkowo przy starcie programu port odbiorczy telemetrii rezerwowany jest w trybie wyłączności, co zapobiega przypadkowemu uruchomieniu drugiej instancji aplikacji i konfliktom dostępu do portu UDP~4211.
 
-\subsection{Projekt interfejsu i obsługa wirtualnego joysticka}
+\subsection{Projekt interfejsu, obsługa wirtualnego joysticka i kalibracja}
 
-Interfejs graficzny aplikacji podzielono na logiczne strefy robocze obejmujące panel sterowania ruchem, sekcję nastaw regulacji i kalibracji, panel testów diagnostycznych oraz obszar telemetrii.
+Okno główne aplikacji podzielono na górny pasek stanu oraz dwie kolumny robocze: lewą przeznaczoną do sterowania ruchem oraz prawą skupiającą funkcje strojenia, kalibracji i diagnostyki. Górny pasek zawiera pole adresu IP sterownika (uzupełniane automatycznie po wykryciu pojazdu), wskaźnik aktywności łącza, przyciski zapisu kalibracji i awaryjnego zatrzymania oraz bieżący podgląd wysyłanych komend napędowych.
 
 Sterowanie ruchem zrealizowano w dwóch uzupełniających się trybach wejścia:
 \begin{itemize}
-  \item \textbf{Wirtualne joysticki ekranowe:} obsługiwane myszą (przeciąganie wskaźnika w obszarze roboczym z automatycznym powrotem do pozycji neutralnej po zwolnieniu przycisku), generujące znormalizowane składowe ruchu liniowego $(u_x, u_y)$ oraz składową obrotu $u_z$,
-  \item \textbf{Sterowanie z klawiatury:} przypisane klawisze ruchu wzdłużnego, poprzecznego oraz obrotu nadpisują chwilowo wskazania joysticków (z natychmiastowym zatrzymaniem po puszczeniu klawiszy lub użyciu przycisku szybkiego zatrzymania \texttt{STOP}).
+  \item \textbf{Wirtualne joysticki ekranowe:} dwa niezależne kontrolery obsługiwane myszą z automatycznym powrotem do pozycji neutralnej po zwolnieniu przycisku. Lewy joystick dwuosiowy zadaje składowe translacji $(u_x, u_y)$ ze strefą martwą wokół środka oraz funkcją przyciągania do przekątnych $45^\circ$ ułatwiającą jazdę skośną, natomiast prawy joystick o zablokowanej osi pionowej generuje wyłącznie składową obrotu $u_z$.
+  \item \textbf{Sterowanie z klawiatury:} klawisze \texttt{WASD} oraz strzałki odpowiadają za ruch wzdłużny, poprzeczny i skośny, klawisze \texttt{Q}/\texttt{E} za obrót w miejscu, a klawisz spacji wyzwala natychmiastowe zatrzymanie awaryjne (\texttt{STOP}) z dwukrotnym wysłaniem ramki zerującej. Wciśnięte klawisze chwilowo nadpisują wskazania joysticków, przy czym przechwytywanie klawiatury jest blokowane podczas edycji pól tekstowych adresu IP i nastaw PID.
 \end{itemize}
 
-W interfejsie udostępniono ponadto suwaki i pola konfiguracji pozwalające na:
+W prawej kolumnie interfejsu udostępniono zestaw narzędzi konfiguracyjnych i diagnostycznych:
 \begin{itemize}
-  \item regulację globalnego limitu mocy/prędkości $p_{\mathrm{lim}}$ ($10\%\text{--}100\%$),
-  \item niezależną korektę balansu (\emph{trim}) każdego z czterech kół oraz zapis i odczyt konfiguracji z pliku konfiguracyjnego,
-  \item bieżącą zmianę nastaw $K_p$, $K_i$, $K_d$ regulatorów prędkości (wysyłaną ramką \texttt{PID,...}), przełączanie funkcji \emph{Yaw PID} (\texttt{YAW,0/1}) oraz zerowanie odometrii (\texttt{RESET}),
-  \item uruchamianie trybów testowych \texttt{RAW} oraz zmianę mapowania kanałów napędowych.
+  \item \textbf{Limit mocy i balans kół (\emph{trim}):} globalny suwak limitu prędkości/mocy $p_{\mathrm{lim}}$ ($10\%\text{--}100\%$), cztery niezależne suwaki balansu kół ($50\%\text{--}120\%$) oraz przełącznik mapowania kanałów umożliwiający programową zamianę par \texttt{LP}~$\leftrightarrow$~\texttt{LT} lub \texttt{PP}~$\leftrightarrow$~\texttt{PT}.
+  \item \textbf{Strojenie PID i \emph{Yaw PID}:} pola edycji nastaw $K_p$, $K_i$, $K_d$ z lokalną walidacją zakresów, przyciski wysyłania parametrów (ramka \texttt{PID,kp,ki,kd}) oraz przywracania nastaw domyślnych, a także przełącznik stabilizacji kursu (ramki \texttt{YAW,1}/\texttt{YAW,0}).
+  \item \textbf{Trwały zapis konfiguracji:} komplet parametrów kalibracji (balans kół, limit mocy, tryb mapowania oraz nastawy PID i \emph{Yaw PID}) wczytywany jest automatycznie przy uruchomieniu aplikacji i zapisywany w formacie JSON w pliku \texttt{wheel\_trim.json}.
+  \item \textbf{Panel testów diagnostycznych \texttt{RAW}:} przełącznik kierunku jazdy, przyciski chwilowe do uruchamiania pojedynczych kół, dwa testy ruchu bocznego oraz automatyczny test sekwencyjny wszystkich czterech napędów po $1{,}2\,\mathrm{s}$ na kanał, działające z pominięciem kinematyki odwrotnej i mapowania kanałów.
 \end{itemize}
 
-Główna pętla zdarzeń aplikacji cyklicznie przelicza aktualne wejścia zgodnie z algorytmem kinematyki i wysyła ramki sterujące na port $\mathrm{UDP}$ 4210 (z większą częstotliwością w trakcie ruchu i podtrzymującą częstotliwością w stanie postoju, aby nie wyzwalać mechanizmu \emph{watchdog} na mikrokontrolerze).
+Główna pętla zdarzeń aplikacji pracuje z okresem $20\,\mathrm{ms}$ ($50\,\mathrm{Hz}$), przeliczając kinematykę odwrotną i kształtując wyjście za pomocą rampy narastania w trakcie ruchu oraz natychmiastowego zerowania z dwukrotnym wysłaniem ramki stopu przy zatrzymaniu. Datagramy na port UDP~4210 wysyłane są co $35\,\mathrm{ms}$ podczas jazdy oraz co $200\,\mathrm{ms}$ na postoju, co podtrzymuje mechanizm \emph{watchdog} mikrokontrolera. Po pierwszym wykryciu adresu IP sterownika aplikacja jednorazowo synchronizuje zapisane nastawy PID i stan \emph{Yaw PID}, a przy zamykaniu okna wysyła ramkę zatrzymania i bezpiecznie zamyka zasoby sieciowe oraz plik logu.
 
-% Po wykonaniu zrzutu ekranu aplikacji odkomentuj poniższy blok i wstaw nazwę pliku:
+% [ZRZUT EKRANU DO DODANIA — Rozdział 5, sekcja 5.3]
+% Co uchwycić: pełne okno działającej aplikacji agv_joystick.py po nawiązaniu łączności z ESP32-S3
+% (widoczny zielony status LINK: ONLINE, wykryty adres IP, suwaki TRIM, nastawy PID oraz panel RAW).
+% Nazwa pliku: rysunki/aplikacja_pc.png (po dodaniu pliku odkomentuj poniższy blok).
 % \begin{figure}[htbp]
 %   \centering
-%   \includegraphics[width=0.92\linewidth]{aplikacja_pc.png}
-%   \caption{Widok głównego okna aplikacji komputerowej użytkownika (\texttt{joystick\_agv.py}).}
+%   \includegraphics[width=0.92\linewidth]{rysunki/aplikacja_pc.png}
+%   \caption{Widok głównego okna aplikacji komputerowej użytkownika (\texttt{agv\_joystick.py}) podczas aktywnego połączenia ze sterownikiem ESP32-S3.}
 %   \label{fig:aplikacja-pc}
 % \end{figure}
 
-\subsection{Moduł odbioru i wizualizacji telemetrii}
+\subsection{Moduł odbioru telemetrii i rejestracji danych pomiarowych}
 
-Aby zapewnić płynność działania interfejsu graficznego oraz uniknąć blokowania obsługi wejść operatora, odbiór danych telemetrycznych na porcie $\mathrm{UDP}$ 4211 zrealizowano w osobnym wątku roboczym (wątku w tle typu \emph{daemon}). Wątek ten nasłuchuje przychodzących datagramów, dekoduje ładunek $\mathrm{JSON}$, zapisuje adres $\mathrm{IP}$ wykrytego sterownika ESP32-S3 oraz aktualizuje współdzielony stan telemetrii wraz ze znacznikiem czasu ostatniego odebranego pakietu.
+Aby zapewnić płynność działania interfejsu graficznego i uniknąć blokowania pętli zdarzeń, odbiór danych telemetrycznych na porcie UDP~4211 zrealizowano w osobnym wątku działającym w tle. Wątek ten nasłuchuje przychodzących datagramów, dekoduje ładunek JSON, zapisuje wykryty adres IP sterownika ESP32-S3 oraz w sposób bezpieczny wątkowo aktualizuje współdzielony stan telemetrii wraz ze znacznikiem czasu ostatniego pakietu.
 
-Warstwa wizualizacji okresowo odświeża na podstawie odebranych danych elementy interfejsu:
+W celu zachowania przejrzystości ekranu operatorskiego podczas prób ruchowych w interfejsie graficznym prezentowane są wyłącznie najważniejsze wskaźniki operacyjne:
 \begin{itemize}
-  \item status połączenia z jednostką napędową (wykryty adres $\mathrm{IP}$ oraz wskaźnik aktywności łącza oceniający czas od ostatniej ramki telemetrycznej),
-  \item bieżące wartości odometrii (położenie oraz orientację kątową platformy) i [UZUPEŁNIĆ: np.\ podgląd trajektorii ruchu / wskaźniki liczbowe impulsów FG oraz prędkości kół],
-  \item potwierdzenie aktywnych na mikrokontrolerze nastaw $\mathrm{PID}$ oraz stanu stabilizacji kursu \emph{Yaw PID}.
+  \item status połączenia z jednostką napędową (wykryty adres IP oraz wskaźnik aktywności łącza oceniający, czy od ostatniej ramki telemetrycznej upłynęło nie więcej niż $1{,}5\,\mathrm{s}$),
+  \item bieżący wektor komend napędowych wysyłanych do sterownika,
+  \item odświeżane co $100\,\mathrm{ms}$ potwierdzenie aktywnych na mikrokontrolerze nastaw PID oraz stanu stabilizacji kursu \emph{Yaw PID}.
 \end{itemize}
 
-Moduł współpracuje również z podsystemem rejestracji danych, umożliwiającym zapisywanie przebiegów zadanych komend, wskazań $\mathrm{FG}$ oraz danych odometrycznych ze znacznikami czasu do plików w formacie $\mathrm{CSV}$. Zgromadzone w ten sposób logi stanowią podstawę analizy ilościowej i generowania wykresów przedstawionych w rozdziale~6.
+Odbierane w telemetrii współrzędne odometryczne oraz liczniki impulsów FG gromadzone są w podsystemie rejestracji przejazdów. Przy każdym uruchomieniu aplikacji w podkatalogu \texttt{pc\_app/logs/} tworzony jest osobny plik CSV opatrzony znacznikiem daty i godziny, otwierany w trybie buforowania liniowego. Co $100\,\mathrm{ms}$ ($10\,\mathrm{Hz}$) dopisywany jest wiersz obejmujący czas pomiaru, estymowane położenie i orientację platformy, wysłane komendy czterech kół, skumulowane impulsy FG, aktualny limit mocy i tryb mapowania kanałów oraz znacznik zdarzeń operatorskich (m.in.\ zmiana nastaw PID, zapis kalibracji czy zatrzymanie awaryjne). Zgromadzone w ten sposób logi stanowią podstawę analizy ilościowej i generowania wykresów przedstawionych w rozdziale~6.
