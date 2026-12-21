@@ -123,16 +123,12 @@ W prawej kolumnie interfejsu udostępniono zestaw narzędzi konfiguracyjnych i d
 
 Główna pętla zdarzeń aplikacji pracuje z okresem $20\,\mathrm{ms}$ ($50\,\mathrm{Hz}$), przeliczając kinematykę odwrotną i kształtując wyjście za pomocą rampy narastania w trakcie ruchu oraz natychmiastowego zerowania z dwukrotnym wysłaniem ramki stopu przy zatrzymaniu. Datagramy na port UDP~4210 wysyłane są co $35\,\mathrm{ms}$ podczas jazdy oraz co $200\,\mathrm{ms}$ na postoju, co podtrzymuje mechanizm \emph{watchdog} mikrokontrolera. Po pierwszym wykryciu adresu IP sterownika aplikacja jednorazowo synchronizuje zapisane nastawy PID i stan \emph{Yaw PID}, a przy zamykaniu okna wysyła ramkę zatrzymania i bezpiecznie zamyka zasoby sieciowe oraz plik logu.
 
-% [ZRZUT EKRANU DO DODANIA — Rozdział 5, sekcja 5.3]
-% Co uchwycić: pełne okno działającej aplikacji agv_joystick.py po nawiązaniu łączności z ESP32-S3
-% (widoczny zielony status LINK: ONLINE, wykryty adres IP, suwaki TRIM, nastawy PID oraz panel RAW).
-% Nazwa pliku: rysunki/aplikacja_pc.png (po dodaniu pliku odkomentuj poniższy blok).
-% \begin{figure}[htbp]
-%   \centering
-%   \includegraphics[width=0.92\linewidth]{rysunki/aplikacja_pc.png}
-%   \caption{Widok głównego okna aplikacji komputerowej użytkownika (\texttt{agv\_joystick.py}) podczas aktywnego połączenia ze sterownikiem ESP32-S3.}
-%   \label{fig:aplikacja-pc}
-% \end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{rysunki/aplikacja_pc.png}
+  \caption{Widok głównego okna aplikacji komputerowej użytkownika (\texttt{agv\_joystick.py}).}
+  \label{fig:aplikacja-pc}
+\end{figure}
 
 \subsection{Moduł odbioru telemetrii i rejestracji danych pomiarowych}
 
