@@ -17,7 +17,7 @@ Stanowisko pomiarowe obejmuje:
 % Co sfotografować: stanowisko pomiarowe — platforma AGV ustawiona na linii startowej wyznaczonej
 % taśmą na posadzce (z widoczną miarką/skalą odcinka testowego 2 m oraz stanowiskiem PC w tle).
 % Nazwa pliku: rysunki/stanowisko_testowe.jpg (po dodaniu pliku odkomentuj poniższy blok).
-% \begin{figure}[htbp]
+% \begin{figure}[H]
 %   \centering
 %   \includegraphics[width=0.82\linewidth]{rysunki/stanowisko_testowe.jpg}
 %   \caption{Stanowisko pomiarowe przygotowane do weryfikacji trajektorii i stabilności ruchu platformy AGV (fot.\ własna).}
@@ -44,7 +44,7 @@ Proces strojenia zamkniętej pętli regulacji prędkości kół podzielono na dw
 
 Jakość regulacji oceniana jest na podstawie czasu ustalania prędkości (dojście do pasma $\pm 5\%$ wartości zadanej), maksymalnego przeregulowania oraz średniego błędu ustalonego (MAE lub RMSE w jednostkach \emph{TPS}) w fazie jazdy ze stałą prędkością. Zestawienie wariantów nastaw badanych podczas strojenia zamieszczono w tabeli~\ref{tab:nastawy-pid}.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
@@ -72,7 +72,7 @@ Jakość regulacji oceniana jest na podstawie czasu ustalania prędkości (dojś
 % Wykres wygenerowany w Pythonie z logów pc_app/logs/*.csv: przebieg prędkości kół (TPS) w czasie
 % dla wybranych wariantów nastaw PID na tle zadanej prędkości (zaznaczona faza rozruchu i jazdy ustalonej).
 % Nazwa pliku: rysunki/wykres_pid_predkosc.pdf
-% \begin{figure}[htbp]
+% \begin{figure}[H]
 %   \centering
 %   \includegraphics[width=0.92\linewidth]{rysunki/wykres_pid_predkosc.pdf}
 %   \caption{Przebieg czasowy prędkości obrotowej kół (impulsy FG na sekundę) dla wybranych wariantów nastaw regulatora PID w próbie skokowej.}
@@ -85,7 +85,7 @@ Osobną próbę poświęcono ocenie synchronizacji prędkości wszystkich cztere
 % Wykres wygenerowany w Pythonie z logu CSV: porównanie prędkości wszystkich 4 kół (LP, LT, PP, PT)
 % podczas jazdy na wprost i szybkiego nawrotu kierunku (widoczna spójność prędkości oraz brak szarpnięć).
 % Nazwa pliku: rysunki/wykres_cztery_kola.pdf
-% \begin{figure}[htbp]
+% \begin{figure}[H]
 %   \centering
 %   \includegraphics[width=0.92\linewidth]{rysunki/wykres_cztery_kola.pdf}
 %   \caption{Przebieg prędkości wszystkich czterech kół podczas jazdy ustalonej oraz zmiany kierunku obrotu dla docelowych nastaw PID.}
@@ -114,7 +114,7 @@ Poprawność implementacji kinematyki odwrotnej, kalibracji balansu kół (\text
 
 Wyniki pomiarów rzeczywistych odniesionych do wskazań odometrii zestawiono w tabeli~\ref{tab:dokladnosc-ruchu}.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
@@ -144,7 +144,7 @@ Wyniki pomiarów rzeczywistych odniesionych do wskazań odometrii zestawiono w t
 % Wykres 1 (porównanie Yaw PID ON vs OFF): przebieg kąta orientacji theta(t) podczas jazdy na wprost
 % z wyłączoną i włączoną stabilizacją kursu Yaw PID.
 % Nazwa pliku: rysunki/wykres_yaw_pid.pdf
-% \begin{figure}[htbp]
+% \begin{figure}[H]
 %   \centering
 %   \includegraphics[width=0.90\linewidth]{rysunki/wykres_yaw_pid.pdf}
 %   \caption{Porównanie dryftu kąta kursu $\theta(t)$ podczas jazdy na wprost z wyłączoną i włączoną pętlą stabilizacji \emph{Yaw PID}.}
@@ -155,7 +155,7 @@ Wyniki pomiarów rzeczywistych odniesionych do wskazań odometrii zestawiono w t
 % Wykres 2 (trajektoria 2D): odtworzona z logów CSV trajektoria (x, y) dla jazdy na wprost, bokiem
 % i po skosie 45° nałożona na idealne kierunki referencyjne.
 % Nazwa pliku: rysunki/wykres_trajektorie_xy.pdf
-% \begin{figure}[htbp]
+% \begin{figure}[H]
 %   \centering
 %   \includegraphics[width=0.88\linewidth]{rysunki/wykres_trajektorie_xy.pdf}
 %   \caption{Zarejestrowane trajektorie odometryczne na płaszczyźnie $(X, Y)$ dla ruchu wzdłużnego, poprzecznego oraz skośnego $45^\circ$.}
@@ -185,7 +185,7 @@ Ocenę warstwy komunikacyjnej i determinizmu czasowego przeprowadzono pod kątem
 
 Zestawienie parametrów projektowych i zmierzonych w trakcie prób wydajnościowych przedstawiono w tabeli~\ref{tab:wydajnosc-udp}.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \small
   \setlength{\tabcolsep}{4pt}
@@ -216,7 +216,7 @@ Zestawienie parametrów projektowych i zmierzonych w trakcie prób wydajnościow
 % [WYKRES DO DODANIA — Rozdział 6, sekcja 6.4 (opcjonalny, ale bardzo dobry pod ocenę)]
 % Histogram lub wykres czasowy odstępów między ramkami telemetrii (dt) oraz/lub rozkład RTT z testu Wi-Fi.
 % Nazwa pliku: rysunki/wykres_opoznienia_udp.pdf
-% \begin{figure}[htbp]
+% \begin{figure}[H]
 %   \centering
 %   \includegraphics[width=0.88\linewidth]{rysunki/wykres_opoznienia_udp.pdf}
 %   \caption{Rozkład odstępów czasowych pomiędzy kolejnymi ramkami telemetrii oraz ocena stabilności transmisji bezprzewodowej.}
@@ -230,7 +230,7 @@ Zestawienie parametrów projektowych i zmierzonych w trakcie prób wydajnościow
 
 Na podstawie przeprowadzonych prac wdrożeniowych oraz zaplanowanej weryfikacji eksperymentalnej dokonano zestawienia stopnia realizacji wymagań funkcjonalnych i niefunkcjonalnych sformułowanych w rozdziale~3. Szczegółową ocenę poszczególnych kryteriów ujęto w tabeli~\ref{tab:realizacja-wymagan}.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \small
   \setlength{\tabcolsep}{4pt}

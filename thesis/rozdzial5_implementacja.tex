@@ -21,7 +21,7 @@ Generacja sygnałów sterujących dla stopni mocy realizowana jest przez układy
 
 Przypisanie wyprowadzeń mikrokontrolera ESP32-S3 oraz kanałów LEDC do poszczególnych napędów zestawiono w tabeli~\ref{tab:piny-esp32}.
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \caption{Przypisanie wyprowadzeń GPIO oraz kanałów LEDC mikrokontrolera ESP32-S3 dla poszczególnych napędów.}
   \label{tab:piny-esp32}
@@ -46,7 +46,7 @@ Na płytce ESP32-S3-DevKitC-1 wyprowadzenie \texttt{GPIO48} jest współdzielone
 % Co sfotografować: zbliżenie na moduł sterujący (płytka ESP32-S3-DevKitC-1 oraz podłączone
 % sterowniki silników BLDC i wiązki sygnałów PWM/DIR/FG na pokładzie robota).
 % Nazwa pliku: rysunki/elektronika_esp32.jpg (po dodaniu pliku odkomentuj poniższy blok).
-% \begin{figure}[htbp]
+% \begin{figure}[H]
 %   \centering
 %   \includegraphics[width=0.80\linewidth]{rysunki/elektronika_esp32.jpg}
 %   \caption{Widok układu sterowania na pokładzie platformy z mikrokontrolerem ESP32-S3-DevKitC-1 oraz sterownikami silników BLDC (fot.\ własna).}
@@ -123,7 +123,7 @@ W prawej kolumnie interfejsu udostępniono zestaw narzędzi konfiguracyjnych i d
 
 Główna pętla zdarzeń aplikacji pracuje z okresem $20\,\mathrm{ms}$ ($50\,\mathrm{Hz}$), przeliczając kinematykę odwrotną i kształtując wyjście za pomocą rampy narastania w trakcie ruchu oraz natychmiastowego zerowania z dwukrotnym wysłaniem ramki stopu przy zatrzymaniu. Datagramy na port UDP~4210 wysyłane są co $35\,\mathrm{ms}$ podczas jazdy oraz co $200\,\mathrm{ms}$ na postoju, co podtrzymuje mechanizm \emph{watchdog} mikrokontrolera. Po pierwszym wykryciu adresu IP sterownika aplikacja jednorazowo synchronizuje zapisane nastawy PID i stan \emph{Yaw PID}, a przy zamykaniu okna wysyła ramkę zatrzymania i bezpiecznie zamyka zasoby sieciowe oraz plik logu.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=0.92\linewidth]{rysunki/aplikacja_pc.png}
   \caption{Widok głównego okna aplikacji komputerowej użytkownika (\texttt{agv\_joystick.py}).}

@@ -31,7 +31,7 @@ Następnie komendy przeliczane są do zakresu $[-255, 255]$ z uwzględnieniem li
 
 \subsection{Schemat algorytmu i opis działania}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[
     node distance=1.35cm and 1.15cm,
@@ -100,7 +100,7 @@ Poniżej progu martwej strefy wyjście kanału jest wygaszane, a przy zmianie zn
 
 Gdy włączony jest tryb \emph{Yaw PID}, napędy są aktywne (co najmniej dwa koła poza strefą martwą), brak trwającego nawrotu oraz składowa obrotu spełnia warunek $|s_{\mathrm{rot}}| \le 8$ (gdzie $s_{\mathrm{rot}} = s_{\mathrm{LP}} + s_{\mathrm{LT}} - s_{\mathrm{PP}} - s_{\mathrm{PT}}$), zapamiętywany jest kąt odniesienia $\theta_{\mathrm{zad}}$. Regulator wyznacza poprawkę różnicową $u_{\theta} \in [-25, 25]$ na podstawie uchybu $e_{\theta} = \theta_{\mathrm{zad}} - \theta_{\mathrm{odo}}$ (z ograniczeniem całki do $[-15, 15]$ i \emph{anti-windup}). Poprawka $u_{\theta}$ jest dodawana do aktywnych kół lewych i odejmowana od aktywnych kół prawych z zachowaniem ich znaku oraz bez załączania kół nieaktywnych.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[
     node distance=0.85cm and 0.95cm,
@@ -170,7 +170,7 @@ Pakiety telemetryczne nadawane na port $\mathrm{UDP}$ 4211 kodowane są w formac
 
 Ze względu na bezpołączeniowy charakter $\mathrm{UDP}$ po stronie odbiorczej mikrokontrolera zastosowano programowy \emph{watchdog} o progu $500\,\mathrm{ms}$. Brak poprawnej ramki sterującej przez ponad $500\,\mathrm{ms}$ powoduje automatyczne wyzerowanie komend napędowych i zatrzymanie pojazdu.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[
     node distance=0.9cm and 1.6cm,
@@ -221,7 +221,7 @@ Warstwa oprogramowania mikrokontrolera ESP32-S3 realizuje:
   \item generowanie sygnałów $\mathrm{PWM}$ i kierunku dla napędów oraz nadawanie telemetrii.
 \end{itemize}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \begin{tikzpicture}[
     node distance=0.95cm and 1.3cm,
