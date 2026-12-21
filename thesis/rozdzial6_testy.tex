@@ -47,9 +47,12 @@ Jakość regulacji oceniana jest na podstawie czasu ustalania prędkości (dojś
 \begin{table}[htbp]
   \centering
   \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
   \caption{Porównanie wariantów nastaw regulatora prędkości kół (z aktywnym członem \emph{feedforward}) dla próby skokowej.}
   \label{tab:nastawy-pid}
-  \begin{tabular}{|p{3.5cm}|c|c|c|c|c|c|}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{|p{3.4cm}|c|c|c|c|c|c|}
     \hline
     \textbf{Wariant nastaw} & \textbf{$K_p$} & \textbf{$K_i$} & \textbf{$K_d$} & \textbf{$t_{\mathrm{ust}}$ [s]} & \textbf{Przereg.\ [\%]} & \textbf{Błąd ust.\ [TPS]} \\
     \hline
@@ -61,7 +64,8 @@ Jakość regulacji oceniana jest na podstawie czasu ustalania prędkości (dojś
     \hline
     Wariant agresywny & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] & [do uzup.] \\
     \hline
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 % [WYKRES DO DODANIA — Rozdział 6, sekcja 6.2]
@@ -113,9 +117,12 @@ Wyniki pomiarów rzeczywistych odniesionych do wskazań odometrii zestawiono w t
 \begin{table}[htbp]
   \centering
   \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
   \caption{Porównanie dokładności odwzorowania podstawowych wektorów ruchu (wartości uśrednione z serii prób).}
   \label{tab:dokladnosc-ruchu}
-  \begin{tabular}{|p{3.9cm}|c|c|c|c|}
+  \resizebox{\linewidth}{!}{%
+  \begin{tabular}{|p{3.8cm}|c|c|c|c|}
     \hline
     \textbf{Scenariusz ruchu} & \textbf{Wartość zadana} & \textbf{Odchyłka rzeczywista} & \textbf{Wskazanie odometrii} & \textbf{Błąd odometrii [\%]} \\
     \hline
@@ -129,7 +136,8 @@ Wyniki pomiarów rzeczywistych odniesionych do wskazań odometrii zestawiono w t
     \hline
     Obrót w miejscu                      & $360^\circ$          & [do uzup.] & [do uzup.] & [do uzup.] \\
     \hline
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 % [WYKRES DO DODANIA — Rozdział 6, sekcja 6.3]
@@ -180,8 +188,11 @@ Zestawienie parametrów projektowych i zmierzonych w trakcie prób wydajnościow
 \begin{table}[htbp]
   \centering
   \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
   \caption{Parametry czasowe i wydajnościowe toru sterowania oraz komunikacji bezprzewodowej UDP.}
   \label{tab:wydajnosc-udp}
+  \resizebox{\linewidth}{!}{%
   \begin{tabular}{|p{4.8cm}|c|c|p{4.1cm}|}
     \hline
     \textbf{Badany parametr} & \textbf{Założenie} & \textbf{Wynik pomiaru} & \textbf{Uwagi} \\
@@ -198,7 +209,8 @@ Zestawienie parametrów projektowych i zmierzonych w trakcie prób wydajnościow
     \hline
     Czas zadziałania \emph{watchdog} & $500\,\mathrm{ms}$ & [do uzup.] & Zatrzymanie po zerwaniu łącza \\
     \hline
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 % [WYKRES DO DODANIA — Rozdział 6, sekcja 6.4 (opcjonalny, ale bardzo dobry pod ocenę)]
@@ -221,8 +233,11 @@ Na podstawie przeprowadzonych prac wdrożeniowych oraz zaplanowanej weryfikacji 
 \begin{table}[htbp]
   \centering
   \small
+  \setlength{\tabcolsep}{4pt}
+  \renewcommand{\arraystretch}{1.15}
   \caption{Zestawienie stopnia realizacji wymagań funkcjonalnych i niefunkcjonalnych z rozdziału~3.}
   \label{tab:realizacja-wymagan}
+  \resizebox{\linewidth}{!}{%
   \begin{tabular}{|p{4.3cm}|p{2.9cm}|p{7.1cm}|}
     \hline
     \textbf{Wymaganie} & \textbf{Status realizacji} & \textbf{Komentarz i podstawa oceny} \\
@@ -243,7 +258,8 @@ Na podstawie przeprowadzonych prac wdrożeniowych oraz zaplanowanej weryfikacji 
     \hline
     Ergonomia i ochrona portu sieciowego & Spełnione & Dwukolumnowy układ GUI ze statusem łącza i PID oraz rezerwacja portu UDP~4211 w trybie wyłączności. \\
     \hline
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
 Z przedstawionego zestawienia wynika, że wszystkie kluczowe wymagania sterowania, regulacji, komunikacji bezprzewodowej oraz bezpieczeństwa zostały w pełni zaimplementowane. Jedynym świadomym odstępstwem od pierwotnej specyfikacji było zrezygnowanie z rysowania śladu trajektorii na żywo w oknie aplikacji operatorskiej na rzecz uproszczonego, bardziej czytelnego interfejsu oraz pełnej rejestracji danych odometrycznych i impulsów FG w plikach CSV do analizy poklatkowej. Po uzupełnieniu końcowych serii pomiarowych w tabelach~\ref{tab:nastawy-pid}--\ref{tab:wydajnosc-udp} rozdział stanowi kompletną weryfikację ilościową zaprojektowanego systemu.
