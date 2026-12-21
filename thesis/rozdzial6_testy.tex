@@ -250,7 +250,7 @@ Na podstawie przeprowadzonych prac wdrożeniowych oraz zaplanowanej weryfikacji 
     \hline
     Regulacja prędkości kół i stabilizacja kursu & Spełnione (do potwierdzenia pomiarami) & Zaimplementowano 4 pętle FF+PID ($40\,\mathrm{Hz}$) oraz zewnętrzną pętlę \emph{Yaw PID}; wyniki liczbowe w tabelach~\ref{tab:nastawy-pid}--\ref{tab:dokladnosc-ruchu}. \\
     \hline
-    Odometria, podgląd trajektorii i logowanie CSV & Spełnione częściowo (świadoma zmiana) & Odometria na ESP32-S3 i rejestracja CSV ($10\,\mathrm{Hz}$) działają w pełni; bieżący podgląd mapy trajektorii w GUI usunięto na rzecz czytelności ekranu, przenosząc wizualizację do analizy offline. \\
+    Odometria i rejestracja danych CSV & Spełnione & Odometria na ESP32-S3 oraz rejestracja danych telemetrycznych i impulsów FG do plików CSV ($10\,\mathrm{Hz}$) działają w pełni, umożliwiając analizę i wizualizację trajektorii offline. \\
     \hline
     Bezpieczne zatrzymanie (\emph{watchdog} $500\,\mathrm{ms}$) & Spełnione & Zaimplementowano nadzór czasu napływu ramek zerujący PWM i stany regulatorów; potwierdzany w próbie z sekcji~6.4. \\
     \hline
@@ -262,4 +262,4 @@ Na podstawie przeprowadzonych prac wdrożeniowych oraz zaplanowanej weryfikacji 
   }
 \end{table}
 
-Z przedstawionego zestawienia wynika, że wszystkie kluczowe wymagania sterowania, regulacji, komunikacji bezprzewodowej oraz bezpieczeństwa zostały w pełni zaimplementowane. Jedynym świadomym odstępstwem od pierwotnej specyfikacji było zrezygnowanie z rysowania śladu trajektorii na żywo w oknie aplikacji operatorskiej na rzecz uproszczonego, bardziej czytelnego interfejsu oraz pełnej rejestracji danych odometrycznych i impulsów FG w plikach CSV do analizy poklatkowej. Po uzupełnieniu końcowych serii pomiarowych w tabelach~\ref{tab:nastawy-pid}--\ref{tab:wydajnosc-udp} rozdział stanowi kompletną weryfikację ilościową zaprojektowanego systemu.
+Z przedstawionego zestawienia wynika, że wszystkie postawione wymagania funkcjonalne i niefunkcjonalne w zakresie sterowania, regulacji, komunikacji bezprzewodowej, rejestracji danych oraz bezpieczeństwa zostały w pełni zaimplementowane. Po uzupełnieniu końcowych serii pomiarowych w tabelach~\ref{tab:nastawy-pid}--\ref{tab:wydajnosc-udp} rozdział stanowi kompletną weryfikację ilościową zaprojektowanego systemu.

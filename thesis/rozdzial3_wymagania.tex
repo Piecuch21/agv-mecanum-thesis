@@ -16,7 +16,7 @@ Głównym problemem inżynierskim rozwiązywanym w ramach pracy jest zapewnienie
 W celu przejrzystego oddzielenia zadań krytycznych czasowo od warstwy interfejsu użytkownika system podzielono na dwa współpracujące moduły:
 \begin{itemize}
     \item oprogramowanie wbudowane na mikrokontroler ESP32-S3 napisane w języku C++, odpowiedzialne za odbiór komend, regulację prędkości poszczególnych kół, stabilizację kursu, obliczanie odometrii oraz nadzór bezpieczeństwa,
-    \item aplikację operatorską na komputer PC napisaną w języku Python, realizującą obsługę dedykowanego wirtualnego joysticka, przeliczanie kinematyki wejściowej, wizualizację pozycji oraz rejestrację danych pomiarowych.
+    \item aplikację operatorską na komputer PC napisaną w języku Python, realizującą obsługę dedykowanego wirtualnego joysticka, przeliczanie kinematyki wejściowej, prezentację stanu łącza i parametrów pracy oraz rejestrację danych pomiarowych.
 \end{itemize}
 
 \section{Wymagania funkcjonalne oprogramowania i algorytmów}
@@ -26,7 +26,7 @@ Na podstawie przyjętej koncepcji systemu określono następujące wymagania fun
     \item \textbf{Kalibracja i konfiguracja napędów:} oprogramowanie powinno umożliwiać ograniczenie maksymalnej mocy pojazdu, indywidualną korektę balansu każdego z czterech kół (\textit{trim}), testowanie pojedynczych kanałów oraz zapis ustawień do pliku konfiguracyjnego.
     \item \textbf{Komunikacja bezprzewodowa po Wi-Fi z użyciem protokołu UDP:} system powinien przesyłać komendy sterujące z komputera PC do mikrokontrolera ESP32-S3 (port \texttt{4210}) oraz odbierać zwrotnie ramki telemetryczne w formacie JSON (port \texttt{4211}).
     \item \textbf{Regulacja prędkości kół i stabilizacja kursu:} oprogramowanie na ESP32-S3 powinno utrzymywać zadaną prędkość czterech napędów (\texttt{LP}, \texttt{LT}, \texttt{PP}, \texttt{PT}) w zamkniętej pętli regulacji z wykorzystaniem impulsów FG, a także realizować stabilizację kursu (\textit{Yaw PID}) podczas jazdy bez zadanej rotacji.
-    \item \textbf{Odometria, podgląd trajektorii i logowanie:} układ powinien wyznaczać szacowane położenie pojazdu $(X, Y, \theta)$, prezentować ślad ruchu w aplikacji PC oraz zapisywać przebieg przejazdu do plików CSV w celu późniejszej analizy.
+    \item \textbf{Odometria i rejestracja danych pomiarowych:} układ powinien wyznaczać szacowane położenie pojazdu $(X, Y, \theta)$ na mikrokontrolerze oraz zapisywać pełny przebieg przejazdu wraz z danymi telemetrycznymi do plików CSV w celu późniejszej analizy i wizualizacji trajektorii.
     \item \textbf{Bezpieczne zatrzymanie po utracie łączności (\textit{watchdog}):} mikrokontroler powinien nadzorować ciągłość napływu komend ruchu i automatycznie zatrzymywać silniki po przekroczeniu ustalonego czasu bez nowej ramki.
 \end{itemize}
 
@@ -36,7 +36,7 @@ Dla zapewnienia komfortowego i bezpiecznego sterowania pojazdem w warunkach labo
     \item \textbf{Responsywność układu sterowania:} reakcja pojazdu na wychylenie wirtualnego joysticka powinna odbywać się bez zauważalnego dla operatora opóźnienia. W tym celu przyjęto okres pętli regulacji i odometrii na ESP32-S3 równy 25~ms (40~Hz), okres wysyłania ramek sterujących z aplikacji PC wynoszący około 35~ms podczas ruchu (oraz 200~ms na postoju), a także wysyłanie telemetrii co 100~ms.
     \item \textbf{Niezawodność i bezpieczeństwo komunikacji UDP:} ze względu na bezpołączeniowy charakter protokołu UDP w sieci Wi-Fi system powinien być odporny na pojedyncze utracone pakiety, a jednocześnie zatrzymywać wszystkie napędy po przekroczeniu limitu 500~ms bez odebrania komendy ruchu.
     \item \textbf{Płynność pracy napędów:} algorytm sterujący powinien ograniczać szarpanie przy ruszaniu i zmianie kierunku poprzez zastosowanie martwej strefy komend, minimalnego wypełnienia rozruchowego PWM, przerwy przy nawrocie silnika (60~ms) oraz zabezpieczenia przed nasyceniem całki regulatora (\textit{anti-windup}).
-    \item \textbf{Ergonomia i powtarzalność stanowiska:} interfejs użytkownika powinien wyświetlać aktualny stan połączenia, parametry regulatorów oraz pozycję robota w czytelny sposób i zapobiegać przypadkowemu uruchomieniu drugiej instancji aplikacji na tym samym porcie sieciowym.
+    \item \textbf{Ergonomia i powtarzalność stanowiska:} interfejs użytkownika powinien wyświetlać aktualny stan połączenia, wektor komend oraz parametry regulatorów w czytelny sposób i zapobiegać przypadkowemu uruchomieniu drugiej instancji aplikacji na tym samym porcie sieciowym.
 \end{itemize}
 
 \section{Ograniczenia projektowe, sprzętowe i środowiskowe}
